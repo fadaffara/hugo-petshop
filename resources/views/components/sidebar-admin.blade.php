@@ -1,0 +1,78 @@
+@props([
+    'activeItem' => 'Beranda',
+    'name' => 'Julio Adinugroho',
+    'subtitle' => 'Keluar',
+    'avatar' => 'images/design-system/avatar.png',
+])
+
+@php
+    $sections = [
+        [
+            'items' => [
+                ['label' => 'Beranda', 'icon' => 'house.svg'],
+                ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => '4'],
+                ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg'],
+                ['label' => 'Health Report', 'icon' => 'clipboard-text.svg'],
+                ['label' => 'Pelanggan', 'icon' => 'user.svg'],
+            ],
+        ],
+        [
+            'label' => 'KONTEN',
+            'items' => [
+                ['label' => 'Galeri Fasilitas', 'icon' => 'image-square.svg'],
+                ['label' => 'Paket & Harga', 'icon' => 'tag.svg'],
+            ],
+        ],
+        [
+            'label' => 'LAINNYA',
+            'items' => [
+                ['label' => 'Pengaturan', 'icon' => 'gear-six.svg'],
+            ],
+        ],
+    ];
+@endphp
+
+<aside {{ $attributes->class(['flex h-screen min-h-[900px] w-60 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-surface px-4 py-5']) }}>
+    <div class="flex shrink-0 items-center gap-3 overflow-hidden px-2 pb-5 pt-1">
+        <span class="relative size-9 shrink-0 overflow-hidden rounded-pill bg-action-primary">
+            <img
+                src="{{ asset('images/design-system/logo.jpg') }}"
+                alt=""
+                class="absolute left-[-29.09%] top-[-25.43%] h-[138.73%] max-w-none w-[158.18%]"
+            >
+        </span>
+        <span class="flex min-w-0 flex-col overflow-hidden whitespace-nowrap">
+            <span class="text-dashboard-section-title font-semibold leading-[1.35] text-text-primary">Hugo Petshop</span>
+            <span class="text-dashboard-label font-medium leading-[1.4] text-text-tertiary">Admin</span>
+        </span>
+    </div>
+
+    @foreach ($sections as $section)
+        @if (isset($section['label']))
+            <p class="shrink-0 px-3 pb-2 pt-6 text-ui-eyebrow font-bold uppercase leading-none tracking-ui-eyebrow text-text-tertiary">
+                {{ $section['label'] }}
+            </p>
+        @endif
+
+        @foreach ($section['items'] as $item)
+            <x-sidebar-item
+                :label="$item['label']"
+                :state="$activeItem === $item['label'] ? 'active' : 'default'"
+                :show-count="isset($item['count'])"
+                :count="$item['count'] ?? '4'"
+            >
+                <x-slot:icon>
+                    <img src="{{ asset('images/design-system/' . $item['icon']) }}" alt="">
+                </x-slot:icon>
+            </x-sidebar-item>
+        @endforeach
+    @endforeach
+
+    <div class="mt-auto flex w-full items-center gap-3 overflow-hidden rounded-md border border-border-default p-3">
+        <img src="{{ asset($avatar) }}" alt="" class="size-8 shrink-0 rounded-full">
+        <span class="flex min-w-0 flex-col overflow-hidden whitespace-nowrap">
+            <span class="text-dashboard-body-strong font-semibold leading-[1.5] text-text-primary">{{ $name }}</span>
+            <span class="text-dashboard-label font-medium leading-[1.4] text-text-tertiary">{{ $subtitle }}</span>
+        </span>
+    </div>
+</aside>
