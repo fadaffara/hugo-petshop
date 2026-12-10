@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\GaleriController;
 use App\Http\Controllers\Admin\PengaturanController;
 use App\Models\Gallery;
+use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
@@ -15,8 +16,13 @@ Route::get('/', function () {
             ->get()
         : null;
 
+    $setting = Schema::hasTable('settings')
+        ? Setting::current()
+        : null;
+
     return view('welcome', [
         'galleries' => $galleries,
+        'setting' => $setting,
     ]);
 });
 
@@ -30,5 +36,9 @@ Route::prefix('admin/galeri')->name('admin.galeri.')->group(function () {
     Route::delete('/{gallery}', [GaleriController::class, 'destroy'])->name('destroy');
 });
 
-Route::get('/admin/pengaturan', [PengaturanController::class, 'index'])
-    ->name('admin.pengaturan.index');
+Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () {
+    Route::get('/', [PengaturanController::class, 'index'])->name('index');
+    Route::put('/profil', [PengaturanController::class, 'updateProfile'])->name('profile');
+    Route::put('/pembayaran', [PengaturanController::class, 'updatePayment'])->name('payment');
+    Route::put('/password', [PengaturanController::class, 'updatePassword'])->name('password');
+});

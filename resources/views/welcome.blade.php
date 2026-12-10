@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="light">
-        <title>Hugo Petshop</title>
+        <title>{{ $setting->shop_name ?? 'Hugo Petshop' }}</title>
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +32,6 @@
             <x-landing.reviews />
             <x-landing.faq />
         </main>
-        <x-landing.footer />
+        <x-landing.footer :setting="$setting ?? null" />
     </body>
 </html>
