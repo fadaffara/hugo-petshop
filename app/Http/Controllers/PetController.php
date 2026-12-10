@@ -34,9 +34,14 @@ class PetController extends Controller
             $validated['user_id'] = $request->user()->id;
         }
 
-        if (isset($validated['age'])) {
-            if (Schema::hasColumn('pets', 'age_months') && ! Schema::hasColumn('pets', 'age')) {
-                $validated['age_months'] = (int) preg_replace('/[^0-9]/', '', (string) $validated['age']);
+        if (array_key_exists('age', $validated)) {
+            $numericAge = preg_replace('/[^0-9]/', '', (string) ($validated['age'] ?? ''));
+
+            if (Schema::hasColumn('pets', 'age_years') && ! Schema::hasColumn('pets', 'age')) {
+                $validated['age_years'] = $numericAge !== '' ? (int) $numericAge : 0;
+                unset($validated['age']);
+            } elseif (Schema::hasColumn('pets', 'age_months') && ! Schema::hasColumn('pets', 'age')) {
+                $validated['age_months'] = $numericAge !== '' ? (int) $numericAge : 0;
                 unset($validated['age']);
             } elseif (! Schema::hasColumn('pets', 'age')) {
                 unset($validated['age']);

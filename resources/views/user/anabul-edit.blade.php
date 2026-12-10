@@ -28,7 +28,7 @@
                 </div>
 
                 <a
-                    href="{{ route('anabul.index') }}"
+                    href="{{ route('pets.index') }}"
                     class="inline-flex h-10 items-center justify-center rounded-pill border border-border-default bg-bg-surface px-4 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
                 >
                     &larr; Kembali ke Anabul Saya
@@ -56,7 +56,7 @@
             @endif
 
             <section class="mt-6 max-w-3xl rounded-2xl border border-border-default bg-bg-surface p-6 sm:p-8">
-                <form method="POST" action="{{ route('anabul.update', $pet->id) }}" enctype="multipart/form-data" class="space-y-5">
+                <form method="POST" action="{{ route('pets.update', $pet->id) }}" enctype="multipart/form-data" class="space-y-5">
                     @csrf
                     @method('PUT')
 
@@ -123,13 +123,15 @@
 
                         <div>
                             <label for="age" class="block text-dashboard-label font-semibold text-text-primary">
-                                Umur (dalam bulan)
+                                Umur (dalam tahun)
                             </label>
                             <input
                                 id="age"
                                 name="age"
-                                type="text"
-                                value="{{ old('age', $pet->age ?? $pet->age_months) }}"
+                                type="number"
+                                min="0"
+                                max="40"
+                                value="{{ old('age', $pet->age_years ?? $pet->age_months) }}"
                                 class="mt-1.5 w-full rounded-xl border border-border-default bg-bg-surface px-4 py-2.5 text-dashboard-body text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none"
                             >
                         </div>
@@ -202,7 +204,7 @@
 
                     <div class="flex flex-wrap items-center justify-end gap-3 border-t border-border-default pt-5">
                         <a
-                            href="{{ route('anabul.index') }}"
+                            href="{{ route('pets.index') }}"
                             class="inline-flex h-11 items-center justify-center rounded-pill border border-border-strong bg-bg-surface px-5 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
                         >
                             Batal
