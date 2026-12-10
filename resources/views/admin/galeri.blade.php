@@ -108,7 +108,11 @@
                                             </svg>
                                         </a>
 
-                                        <form action="{{ route('admin.galeri.destroy', $gallery) }}" method="POST">
+                                        <form
+                                            action="{{ route('admin.galeri.destroy', $gallery) }}"
+                                            method="POST"
+                                            onsubmit="return confirm('Yakin ingin menghapus foto ini?')"
+                                        >
                                             @csrf
                                             @method('DELETE')
                                             <button
