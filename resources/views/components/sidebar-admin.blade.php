@@ -9,11 +9,11 @@
     $sections = [
         [
             'items' => [
-                ['label' => 'Beranda', 'icon' => 'house.svg'],
-                ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => '4'],
-                ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg'],
-                ['label' => 'Health Report', 'icon' => 'clipboard-text.svg'],
-                ['label' => 'Pelanggan', 'icon' => 'user.svg'],
+                ['label' => 'Beranda', 'icon' => 'house.svg', 'href' => '#'],
+                ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => '4', 'href' => '#'],
+                ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg', 'href' => '#'],
+                ['label' => 'Health Report', 'icon' => 'clipboard-text.svg', 'href' => '#'],
+                ['label' => 'Pelanggan', 'icon' => 'user.svg', 'href' => '#'],
             ],
         ],
         [
@@ -30,9 +30,11 @@
             ],
         ],
     ];
+
+    $logoutAction = \Illuminate\Support\Facades\Route::has('logout') ? route('logout') : '#';
 @endphp
 
-<aside {{ $attributes->class(['flex h-screen min-h-[900px] w-60 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-surface px-4 py-5']) }}>
+<aside {{ $attributes->class(['sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border-default bg-bg-surface px-4 py-5']) }}>
     <div class="flex shrink-0 items-center gap-3 overflow-hidden px-2 pb-5 pt-1">
         <span class="relative size-9 shrink-0 overflow-hidden rounded-pill bg-action-primary">
             <img
@@ -73,7 +75,15 @@
         <img src="{{ asset($avatar) }}" alt="" class="size-8 shrink-0 rounded-full">
         <span class="flex min-w-0 flex-col overflow-hidden whitespace-nowrap">
             <span class="text-dashboard-body-strong font-semibold leading-[1.5] text-text-primary">{{ $name }}</span>
-            <span class="text-dashboard-label font-medium leading-[1.4] text-text-tertiary">{{ $subtitle }}</span>
+            <form method="POST" action="{{ $logoutAction }}">
+                @csrf
+                <button
+                    type="submit"
+                    class="cursor-pointer text-left text-dashboard-label font-medium leading-[1.4] text-text-tertiary transition-colors hover:text-status-cancelled-fg"
+                >
+                    {{ $subtitle }}
+                </button>
+            </form>
         </span>
     </div>
 </aside>

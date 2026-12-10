@@ -8,7 +8,7 @@
 
 @php
     $stateClasses = match ($state) {
-        'default' => 'text-text-secondary',
+        'default' => 'text-text-secondary hover:bg-bg-subtle hover:text-text-primary',
         'hover' => 'bg-bg-subtle text-text-primary',
         'active' => 'bg-bg-inverse text-text-inverse',
         default => throw new InvalidArgumentException("Unsupported sidebar item state [{$state}]."),

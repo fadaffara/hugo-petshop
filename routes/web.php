@@ -7,17 +7,29 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\PetController;
 use App\Models\Pet;
+use App\Models\Gallery;
+use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
 Route::get('/', function () {
-    return view('welcome');
-});
+    $galleries = Schema::hasTable('galleries')
+        ? Gallery::query()
+            ->where('visible', true)
+            ->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->get()
+        : null;
 
-Route::get('/admin/galeri', [GaleriController::class, 'index'])
-    ->name('admin.galeri.index');
-Route::get('/admin/pengaturan', [PengaturanController::class, 'index'])
-    ->name('admin.pengaturan.index');
+    $setting = Schema::hasTable('settings')
+        ? Setting::current()
+        : null;
+
+    return view('welcome', [
+        'galleries' => $galleries,
+        'setting' => $setting,
+    ]);
+});
 
 // Modul Paket & Harga (Yusuf)
 Route::get('/admin/paket', [PaketController::class, 'index'])
@@ -64,4 +76,19 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/anabul/{pet}/edit', [PetController::class, 'edit'])->name('pets.edit');
     Route::put('/anabul/{pet}', [PetController::class, 'update'])->name('pets.update');
     Route::delete('/anabul/{pet}', [PetController::class, 'destroy'])->name('pets.destroy');
+Route::prefix('admin/galeri')->name('admin.galeri.')->group(function () {
+    Route::get('/', [GaleriController::class, 'index'])->name('index');
+    Route::get('/create', [GaleriController::class, 'create'])->name('create');
+    Route::post('/', [GaleriController::class, 'store'])->name('store');
+    Route::get('/{gallery}/edit', [GaleriController::class, 'edit'])->name('edit');
+    Route::put('/{gallery}', [GaleriController::class, 'update'])->name('update');
+    Route::patch('/{gallery}/visibility', [GaleriController::class, 'toggleVisibility'])->name('visibility');
+    Route::delete('/{gallery}', [GaleriController::class, 'destroy'])->name('destroy');
+});
+
+Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () {
+    Route::get('/', [PengaturanController::class, 'index'])->name('index');
+    Route::put('/profil', [PengaturanController::class, 'updateProfile'])->name('profile');
+    Route::put('/pembayaran', [PengaturanController::class, 'updatePayment'])->name('payment');
+    Route::put('/password', [PengaturanController::class, 'updatePassword'])->name('password');
 });

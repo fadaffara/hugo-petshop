@@ -1,14 +1,32 @@
+@props([
+    'setting' => null,
+])
+
 @php
+    $shopName = $setting->shop_name ?? 'Hugo Petshop';
+    $shopAddress = $setting->shop_address ?? 'Jl. Pasar Wage No. 11, Kauman Lama, Purwokerto Lor, Purwokerto Timur, Banyumas 53114';
+    $shopPhone = $setting->shop_phone ?? '0812-8666-1860';
+
+    $waDigits = preg_replace('/\D+/', '', $shopPhone);
+    if (str_starts_with($waDigits, '0')) {
+        $waDigits = '62' . substr($waDigits, 1);
+    }
+    $waUrl = 'https://wa.me/' . ($waDigits ?: '6281286661860');
+
+    $weekdayHours = ($setting->weekday_open ?? '09.00') . ' - ' . ($setting->weekday_close ?? '20.00') . ' WIB';
+    $sundayHours = ($setting->sunday_open ?? '09.00') . ' - ' . ($setting->sunday_close ?? '17.00') . ' WIB';
+    $lastGrooming = $setting->weekday_last_grooming ?? '18.00';
+
     $footerContacts = [
         [
             'label' => 'ALAMAT',
-            'value' => 'Jl. Pasar Wage No. 11, Kauman Lama, Purwokerto Lor, Purwokerto Timur, Banyumas 53114',
+            'value' => $shopAddress,
             'href' => null,
         ],
         [
             'label' => 'WHATSAPP',
-            'value' => '0812-8666-1860',
-            'href' => 'https://wa.me/6281286661860',
+            'value' => $shopPhone,
+            'href' => $waUrl,
         ],
         [
             'label' => 'INSTAGRAM',
@@ -58,7 +76,7 @@
                     Cek Jadwal Kosong
                 </x-button>
                 <x-button
-                    href="https://wa.me/6281286661860"
+                    href="{{ $waUrl }}"
                     target="_blank"
                     rel="noopener noreferrer"
                     variant="footer-outline-whatsapp"
@@ -70,7 +88,7 @@
         </div>
     </section>
 
-    <section aria-label="Informasi Hugo Petshop" class="relative overflow-hidden bg-bg-inverse text-text-inverse">
+    <section aria-label="Informasi {{ $shopName }}" class="relative overflow-hidden bg-bg-inverse text-text-inverse">
         <span
             aria-hidden="true"
             class="pointer-events-none absolute bottom-0 right-0 select-none font-display text-[130px] font-extrabold leading-none text-text-inverse/[0.03] sm:text-[180px] md:text-[230px]"
@@ -83,10 +101,10 @@
                 <div>
                     <div class="flex items-center gap-3">
                         <span class="grid size-[42px] shrink-0 place-items-center rounded-full bg-action-primary font-display text-desktop-h3 font-extrabold text-action-on-primary">
-                            H
+                            {{ mb_strtoupper(mb_substr($shopName, 0, 1)) }}
                         </span>
                         <span class="font-display text-desktop-h3 font-bold text-text-inverse">
-                            Hugo Petshop
+                            {{ $shopName }}
                         </span>
                     </div>
 
@@ -139,15 +157,15 @@
                         <dl class="mt-4 divide-y divide-text-inverse/10 text-mobile-body-m">
                             <div class="flex items-center justify-between gap-4 py-3 first:pt-0">
                                 <dt class="text-text-inverse-secondary">Senin - Sabtu</dt>
-                                <dd class="font-semibold text-text-inverse">09.00 - 20.00 WIB</dd>
+                                <dd class="font-semibold text-text-inverse">{{ $weekdayHours }}</dd>
                             </div>
                             <div class="flex items-center justify-between gap-4 py-3">
                                 <dt class="text-text-inverse-secondary">Minggu</dt>
-                                <dd class="font-semibold text-text-inverse">09.00 - 17.00 WIB</dd>
+                                <dd class="font-semibold text-text-inverse">{{ $sundayHours }}</dd>
                             </div>
                             <div class="flex items-center justify-between gap-4 py-3 last:pb-0">
                                 <dt class="text-action-primary">Grooming</dt>
-                                <dd class="font-semibold text-action-primary">Reservasi terakhir 18.00</dd>
+                                <dd class="font-semibold text-action-primary">Reservasi terakhir {{ $lastGrooming }}</dd>
                             </div>
                         </dl>
                     </div>
@@ -186,13 +204,13 @@
                         <div class="absolute left-1/2 top-5 flex -translate-x-1/2 flex-col items-center">
                             <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill bg-action-primary px-3 py-1 text-ui-caption font-bold text-action-on-primary shadow-xs">
                                 <span aria-hidden="true">🐾</span>
-                                Hugo Petshop
+                                {{ $shopName }}
                             </span>
                             <span aria-hidden="true" class="mt-1 size-2.5 rounded-full bg-accent-orange-500 ring-4 ring-bg-page/70"></span>
                         </div>
 
                         <a
-                            href="https://maps.google.com/?q=Jl.+Pasar+Wage+No.+11,+Purwokerto+Timur,+Banyumas"
+                            href="https://maps.google.com/?q={{ urlencode($shopAddress) }}"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="absolute bottom-3 left-3 rounded-pill border border-border-strong bg-bg-page px-3.5 py-1.5 text-ui-caption font-bold text-text-primary transition hover:brightness-95"
@@ -228,7 +246,7 @@
                         @endforeach
 
                         <a
-                            href="https://wa.me/6281286661860"
+                            href="{{ $waUrl }}"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="inline-flex items-center gap-2 rounded-pill bg-action-primary px-4 py-2 text-ui-label font-bold text-action-on-primary transition hover:brightness-95"
@@ -273,7 +291,7 @@
             </div>
 
             <div class="mt-14 flex flex-wrap items-center gap-4 border-t border-text-inverse/10 pt-6 text-ui-caption text-text-inverse-secondary">
-                <p>© 2026 Hugo Petshop Purwokerto. Dirawat dengan sepenuh hati.</p>
+                <p>© 2026 {{ $shopName }} Purwokerto. Dirawat dengan sepenuh hati.</p>
                 <a href="/kebijakan-privasi" class="underline underline-offset-2 transition-colors hover:text-text-inverse">
                     Kebijakan Privasi
                 </a>
