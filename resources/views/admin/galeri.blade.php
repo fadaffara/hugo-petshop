@@ -3,6 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="color-scheme" content="light">
         <title>Galeri Fasilitas | Hugo Petshop</title>
 
@@ -26,7 +27,7 @@
             $galleryCounts = $galleries->countBy('category');
         @endphp
 
-        <div data-admin-gallery class="flex min-h-screen">
+        <div data-admin-gallery data-gallery-base-url="{{ url('/admin/galeri') }}" class="flex min-h-screen">
             <x-sidebar-admin active-item="Galeri Fasilitas" class="hidden md:flex" />
 
             <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6 md:p-8">
@@ -81,14 +82,14 @@
                     >
                         @foreach ($galleries as $gallery)
                             <article
-                                data-gallery-card="{{ $gallery['id'] }}"
-                                data-category="{{ $gallery['category'] }}"
+                                data-gallery-card="{{ $gallery->id }}"
+                                data-category="{{ $gallery->category }}"
                                 class="overflow-hidden rounded-lg border border-border-default bg-bg-surface transition-shadow hover:shadow-md"
                             >
                                 <div class="relative h-[150px] overflow-hidden bg-bg-muted">
                                     <img
-                                        src="{{ asset($gallery['image']) }}"
-                                        alt="{{ $gallery['alt'] }}"
+                                        src="{{ asset($gallery->image) }}"
+                                        alt="{{ $gallery->alt ?? $gallery->title }}"
                                         class="size-full object-cover"
                                         loading="lazy"
                                         decoding="async"
@@ -97,7 +98,7 @@
                                         <button
                                             type="button"
                                             data-gallery-edit-open
-                                            aria-label="Edit {{ $gallery['title'] }}"
+                                            aria-label="Edit {{ $gallery->title }}"
                                             class="grid size-9 cursor-pointer place-items-center rounded-pill border border-border-strong/15 bg-action-primary text-action-on-primary shadow-md transition-colors hover:bg-action-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong"
                                         >
                                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4">
@@ -108,7 +109,7 @@
                                         <button
                                             type="button"
                                             data-gallery-delete-open
-                                            aria-label="Hapus {{ $gallery['title'] }}"
+                                            aria-label="Hapus {{ $gallery->title }}"
                                             class="grid size-9 cursor-pointer place-items-center rounded-pill border border-status-cancelled-fg/20 bg-status-cancelled-bg text-status-cancelled-fg shadow-md transition-colors hover:bg-status-cancelled-fg hover:text-text-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong"
                                         >
                                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4">
@@ -122,10 +123,10 @@
                                 </div>
                                 <div class="flex flex-col gap-1 p-3">
                                     <h2 data-gallery-title class="truncate text-dashboard-body-strong font-semibold text-text-primary">
-                                        {{ $gallery['title'] }}
+                                        {{ $gallery->title }}
                                     </h2>
                                     <p data-gallery-category-label class="text-dashboard-label font-medium text-text-tertiary">
-                                        {{ $gallery['categoryLabel'] }}
+                                        {{ $gallery->category_label }}
                                     </p>
                                     <div class="mt-1 flex items-center justify-between gap-3">
                                         <span class="text-dashboard-label font-medium text-text-secondary">
@@ -134,21 +135,21 @@
                                         <button
                                             type="button"
                                             role="switch"
-                                            aria-label="Tampilkan {{ $gallery['title'] }} di landing"
-                                            aria-checked="{{ $gallery['visible'] ? 'true' : 'false' }}"
+                                            aria-label="Tampilkan {{ $gallery->title }} di landing"
+                                            aria-checked="{{ $gallery->visible ? 'true' : 'false' }}"
                                             data-gallery-visibility-toggle
-                                            class="inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-pill p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong {{ $gallery['visible'] ? 'bg-bg-inverse' : 'bg-bg-subtle' }}"
+                                            class="inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-pill p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-strong {{ $gallery->visible ? 'bg-bg-inverse' : 'bg-bg-subtle' }}"
                                         >
                                             <span
                                                 data-switch-thumb
-                                                class="size-4 rounded-full bg-bg-surface shadow-sm transition-transform {{ $gallery['visible'] ? 'ml-auto' : 'ml-0' }}"
+                                                class="size-4 rounded-full bg-bg-surface shadow-sm transition-transform {{ $gallery->visible ? 'ml-auto' : 'ml-0' }}"
                                             ></span>
                                         </button>
                                     </div>
                                 </div>
                             </article>
                         @endforeach
-                        <p data-gallery-empty hidden class="col-span-full rounded-md border border-dashed border-border-default bg-bg-surface p-8 text-center text-dashboard-body text-text-secondary">
+                        <p data-gallery-empty @if ($galleries->isNotEmpty()) hidden @endif class="col-span-full rounded-md border border-dashed border-border-default bg-bg-surface p-8 text-center text-dashboard-body text-text-secondary">
                             Belum ada foto dalam kategori ini.
                         </p>
                     </div>

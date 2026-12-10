@@ -27,7 +27,7 @@
             <x-landing.hero />
             <x-landing.about />
             <x-landing.services />
-            <x-landing.gallery />
+            <x-landing.gallery :galleries="$galleries ?? null" />
             <x-landing.why-choose-us />
             <x-landing.reviews />
             <x-landing.faq />

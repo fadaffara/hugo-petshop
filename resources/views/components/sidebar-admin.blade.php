@@ -9,24 +9,24 @@
     $sections = [
         [
             'items' => [
-                ['label' => 'Beranda', 'icon' => 'house.svg'],
-                ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => '4'],
-                ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg'],
-                ['label' => 'Health Report', 'icon' => 'clipboard-text.svg'],
-                ['label' => 'Pelanggan', 'icon' => 'user.svg'],
+                ['label' => 'Beranda', 'icon' => 'house.svg', 'href' => '#'],
+                ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => '4', 'href' => '#'],
+                ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg', 'href' => '#'],
+                ['label' => 'Health Report', 'icon' => 'clipboard-text.svg', 'href' => '#'],
+                ['label' => 'Pelanggan', 'icon' => 'user.svg', 'href' => '#'],
             ],
         ],
         [
             'label' => 'KONTEN',
             'items' => [
-                ['label' => 'Galeri Fasilitas', 'icon' => 'image-square.svg'],
-                ['label' => 'Paket & Harga', 'icon' => 'tag.svg'],
+                ['label' => 'Galeri Fasilitas', 'icon' => 'image-square.svg', 'href' => route('admin.galeri.index')],
+                ['label' => 'Paket & Harga', 'icon' => 'tag.svg', 'href' => '#'],
             ],
         ],
         [
             'label' => 'LAINNYA',
             'items' => [
-                ['label' => 'Pengaturan', 'icon' => 'gear-six.svg'],
+                ['label' => 'Pengaturan', 'icon' => 'gear-six.svg', 'href' => route('admin.pengaturan.index')],
             ],
         ],
     ];
@@ -57,6 +57,7 @@
         @foreach ($section['items'] as $item)
             <x-sidebar-item
                 :label="$item['label']"
+                :href="$item['href'] ?? '#'"
                 :state="$activeItem === $item['label'] ? 'active' : 'default'"
                 :show-count="isset($item['count'])"
                 :count="$item['count'] ?? '4'"

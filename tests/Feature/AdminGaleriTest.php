@@ -1,82 +1,134 @@
 <?php
 
-test('admin galeri page returns 200 with all category filters', function () {
-    $response = $this->get(route('admin.galeri.index'));
+namespace Tests\Feature;
 
-    $response
-        ->assertOk()
-        ->assertSee('Galeri Fasilitas')
-        ->assertSee('Semua')
-        ->assertSee('Grooming')
-        ->assertSee('Pet Hotel')
-        ->assertSee('Area toko')
-        ->assertSee('Semua · 7')
-        ->assertSee('Grooming · 3')
-        ->assertSee('Pet Hotel · 2')
-        ->assertSee('Area toko · 2');
-});
+use App\Models\Gallery;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
 
-test('admin galeri page renders the seven landing facility photos', function () {
-    $response = $this->get(route('admin.galeri.index'));
+class AdminGaleriTest extends TestCase
+{
+    use RefreshDatabase;
 
-    $response
-        ->assertOk()
-        ->assertSee('gallery-cover.png')
-        ->assertSee('gallery-grooming-2.png')
-        ->assertSee('gallery-grooming-3.png')
-        ->assertSee('gallery-pet-hotel-1.png')
-        ->assertSee('gallery-pet-hotel-2.png')
-        ->assertSee('gallery-toko-1.png')
-        ->assertSee('gallery-toko-2.png');
+    public function test_admin_gallery_page_can_be_rendered(): void
+    {
+        Gallery::create([
+            'title' => 'Area grooming',
+            'category' => 'grooming',
+            'image' => 'images/landing/gallery-grooming-2.png',
+            'alt' => 'Area grooming',
+            'visible' => true,
+            'sort_order' => 1,
+        ]);
 
-    expect(substr_count($response->getContent(), 'data-gallery-card='))->toBe(7);
-});
+        $response = $this->get(route('admin.galeri.index'));
 
-test('admin galeri page renders the upload photo dialog and its controls', function () {
-    $this->get(route('admin.galeri.index'))
-        ->assertOk()
-        ->assertSee('role="dialog"', false)
-        ->assertSee('aria-modal="true"', false)
-        ->assertSee('Seret foto ke sini atau klik untuk pilih file')
-        ->assertSee('accept=".jpg,.jpeg,.png,image/jpeg,image/png"', false)
-        ->assertSee('multiple', false)
-        ->assertSee('Judul / keterangan')
-        ->assertSee('Grooming')
-        ->assertSee('Pet Hotel')
-        ->assertSee('Area toko')
-        ->assertSee('Tampilkan di landing page')
-        ->assertSee('Batal')
-        ->assertSee('Upload foto');
-});
+        $response->assertOk();
+        $response->assertSee('Galeri Fasilitas');
+        $response->assertSee('Area grooming');
+    }
 
-test('admin galeri page renders edit and delete controls and dialogs for each photo', function () {
-    $response = $this->get(route('admin.galeri.index'));
+    public function test_admin_can_upload_photos_and_visible_photos_appear_on_landing_page(): void
+    {
+        Storage::fake('public');
 
-    $response
-        ->assertOk()
-        ->assertSee('data-gallery-edit-open', false)
-        ->assertSee('data-gallery-delete-open', false)
-        ->assertSee('Edit foto fasilitas')
-        ->assertSee('data-gallery-edit-replacement', false)
-        ->assertSee('Hapus foto fasilitas?')
-        ->assertSee('data-gallery-delete-confirm', false)
-        ->assertSee('Hapus foto');
+        $response = $this->postJson(route('admin.galeri.store'), [
+            'photos' => [
+                UploadedFile::fake()->image('grooming-baru.jpg'),
+            ],
+            'title' => 'Ruang mandi hangat',
+            'category' => 'grooming',
+            'visible' => '1',
+        ]);
 
-    expect(substr_count($response->getContent(), 'data-gallery-edit-open'))->toBe(7)
-        ->and(substr_count($response->getContent(), 'data-gallery-delete-open'))->toBe(7);
-});
+        $response->assertCreated();
 
-test('admin galeri page omits card reorder UI and starts upload with no selected files', function () {
-    $response = $this->get(route('admin.galeri.index'));
+        $gallery = Gallery::firstWhere('title', 'Ruang mandi hangat');
+        $this->assertNotNull($gallery);
+        $this->assertTrue(Storage::disk('public')->exists(str_replace('storage/', '', $gallery->image)));
 
-    $response
-        ->assertOk()
-        ->assertDontSee('draggable="true"', false)
-        ->assertDontSee('data-gallery-drag-handle', false)
-        ->assertDontSee('Seret untuk mengubah urutan')
-        ->assertDontSee('grooming-room-01.jpg')
-        ->assertDontSee('meja-grooming.jpg')
-        ->assertDontSee('data-gallery-upload-sample', false)
-        ->assertSee('data-gallery-upload-selected aria-labelledby="gallery-upload-selected-title" hidden', false)
-        ->assertSee('Foto dipilih · 0');
-});
+        $landingResponse = $this->get('/');
+        $landingResponse->assertOk();
+        $landingResponse->assertSee('Ruang mandi hangat');
+    }
+
+    public function test_admin_can_toggle_visibility_and_hide_photo_from_landing_page(): void
+    {
+        $gallery = Gallery::create([
+            'title' => 'Kamar VIP kucing',
+            'category' => 'pet-hotel',
+            'image' => 'images/landing/gallery-pet-hotel-2.png',
+            'alt' => 'Kamar VIP kucing',
+            'visible' => true,
+            'sort_order' => 1,
+        ]);
+
+        $this->patchJson(route('admin.galeri.visibility', $gallery))
+            ->assertOk()
+            ->assertJson(['visible' => false]);
+
+        $this->assertFalse($gallery->fresh()->visible);
+
+        $landingResponse = $this->get('/');
+        $landingResponse->assertOk();
+        $landingResponse->assertDontSee('Kamar VIP kucing');
+    }
+
+    public function test_admin_can_update_gallery_item_and_replace_photo(): void
+    {
+        Storage::fake('public');
+        $oldPath = UploadedFile::fake()->image('lama.jpg')->store('galleries', 'public');
+
+        $gallery = Gallery::create([
+            'title' => 'Judul lama',
+            'category' => 'toko',
+            'image' => 'storage/' . $oldPath,
+            'alt' => 'Judul lama',
+            'visible' => true,
+            'sort_order' => 1,
+        ]);
+
+        $response = $this->putJson(route('admin.galeri.update', $gallery), [
+            'title' => 'Etalase makanan anjing',
+            'category' => 'toko',
+            'visible' => '1',
+            'photo' => UploadedFile::fake()->image('baru.png'),
+        ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'title' => 'Etalase makanan anjing',
+                'category' => 'toko',
+                'visible' => true,
+            ]);
+
+        $gallery->refresh();
+        $this->assertSame('Etalase makanan anjing', $gallery->title);
+        $this->assertFalse(Storage::disk('public')->exists($oldPath));
+        $this->assertTrue(Storage::disk('public')->exists(str_replace('storage/', '', $gallery->image)));
+    }
+
+    public function test_admin_can_delete_gallery_item(): void
+    {
+        Storage::fake('public');
+        $storedPath = UploadedFile::fake()->image('hapus.jpg')->store('galleries', 'public');
+
+        $gallery = Gallery::create([
+            'title' => 'Foto sementara',
+            'category' => 'grooming',
+            'image' => 'storage/' . $storedPath,
+            'alt' => 'Foto sementara',
+            'visible' => true,
+            'sort_order' => 1,
+        ]);
+
+        $this->deleteJson(route('admin.galeri.destroy', $gallery))
+            ->assertOk()
+            ->assertJson(['deleted' => true]);
+
+        $this->assertDatabaseMissing('galleries', ['id' => $gallery->id]);
+        $this->assertFalse(Storage::disk('public')->exists($storedPath));
+    }
+}
