@@ -30,6 +30,8 @@
             ],
         ],
     ];
+
+    $logoutAction = \Illuminate\Support\Facades\Route::has('logout') ? route('logout') : '#';
 @endphp
 
 <aside {{ $attributes->class(['sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border-default bg-bg-surface px-4 py-5']) }}>
@@ -73,7 +75,15 @@
         <img src="{{ asset($avatar) }}" alt="" class="size-8 shrink-0 rounded-full">
         <span class="flex min-w-0 flex-col overflow-hidden whitespace-nowrap">
             <span class="text-dashboard-body-strong font-semibold leading-[1.5] text-text-primary">{{ $name }}</span>
-            <span class="text-dashboard-label font-medium leading-[1.4] text-text-tertiary">{{ $subtitle }}</span>
+            <form method="POST" action="{{ $logoutAction }}">
+                @csrf
+                <button
+                    type="submit"
+                    class="cursor-pointer text-left text-dashboard-label font-medium leading-[1.4] text-text-tertiary transition-colors hover:text-status-cancelled-fg"
+                >
+                    {{ $subtitle }}
+                </button>
+            </form>
         </span>
     </div>
 </aside>
