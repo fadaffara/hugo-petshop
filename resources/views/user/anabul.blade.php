@@ -54,7 +54,7 @@
                     </p>
                 </div>
 
-                <a href="{{ route('pets.create') }}">
+                <a href="{{route('anabul.create') }}">
                     <x-button
                         type="button"
                         variant="primary"
@@ -164,7 +164,7 @@
 
                             <div class="grid grid-cols-2 gap-2.5">
                                 <a
-                                    href="{{ route('pets.edit', $pet->id) }}"
+                                    href="{{ route('anabul.edit', $pet->id) }}"
                                     class="inline-flex h-10 items-center justify-center rounded-pill border border-border-strong bg-bg-surface px-4 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
                                 >
                                     Edit
@@ -172,7 +172,7 @@
 
                                 <form
                                     method="POST"
-                                    action="{{ route('pets.destroy', $pet->id) }}"
+                                    action="{{ route('anabul.destroy', $pet->id) }}"
                                     onsubmit="return confirm('Yakin ingin menghapus data anabul ini?')"
                                 >
                                     @csrf
@@ -190,7 +190,7 @@
                 @endforeach
 
                 <a
-                    href="{{ route('pets.create') }}"
+                    href="{{route('anabul.create') }}"
                     class="flex min-h-40 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-border-default bg-bg-surface/60 p-6 text-center transition hover:border-border-strong hover:bg-bg-surface"
                 >
                     <span class="flex h-10 w-10 items-center justify-center rounded-pill bg-brand-yellow-100 text-text-accent">

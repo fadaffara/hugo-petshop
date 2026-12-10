@@ -260,7 +260,7 @@
                         Anabul kamu
                     </h2>
                     <a
-                        href="{{ route('pets.index') }}"
+                        href="{{ route('anabul.index') }}"
                         class="inline-flex items-center gap-1.5 rounded-pill border border-border-strong bg-bg-surface px-4 py-2 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
                     >
                         <span>Kelola</span>
@@ -276,7 +276,7 @@
                             Belum ada data anabul terdaftar di akunmu.
                         </p>
                         <a
-                            href="{{ route('pets.index') }}"
+                            href="{{ route('anabul.index') }}"
                             class="text-ui-button-sm font-semibold text-text-primary underline hover:text-text-accent"
                         >
                             + Tambah anabul sekarang

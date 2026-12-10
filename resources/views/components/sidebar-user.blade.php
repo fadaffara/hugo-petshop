@@ -16,7 +16,7 @@
         [
             'label' => 'Anabul Saya',
             'icon' => 'paw-print.svg',
-            'href' => route('pets.index'),
+            'href' => route('anabul.index'),
         ],
         [
             'label' => 'Buat Reservasi',

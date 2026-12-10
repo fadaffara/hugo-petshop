@@ -38,7 +38,7 @@
         </div>
 
         {{-- Form Tambah / Edit Anabul --}}
-        <form id="petModalForm" method="POST" action="{{ route('pets.store') }}" enctype="multipart/form-data" class="mt-5 space-y-4">
+        <form id="petModalForm" method="POST" action="{{ route('anabul.store') }}" enctype="multipart/form-data" class="mt-5 space-y-4">
             @csrf
             <input type="hidden" name="_method" id="petFormMethod" value="POST">
             <input type="hidden" name="species" id="petSpeciesInput" value="Kucing">
@@ -284,7 +284,7 @@
 
         document.getElementById('petModalTitle').textContent = 'Tambah anabul';
         document.getElementById('petModalSubmitLabel').textContent = '{{ $context === 'reservation' ? 'Simpan & pilih' : 'Simpan anabul' }}';
-        form.action = '{{ route('pets.store') }}';
+        form.action = '{{route('anabul.store') }}';
         document.getElementById('petFormMethod').value = 'POST';
 
         document.getElementById('petNameInput').value = '';

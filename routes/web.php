@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\GaleriController;
 use App\Http\Controllers\Admin\PaketController;
+use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\PengaturanController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -45,6 +46,10 @@ Route::put('/admin/paket/{paket}', [PaketController::class, 'update'])
 Route::delete('/admin/paket/{paket}', [PaketController::class, 'destroy'])
     ->name('admin.paket.destroy');
 
+// Modul Data Pelanggan Admin (Yusuf)
+Route::get('/admin/pelanggan', [PelangganController::class, 'index'])
+    ->name('admin.pelanggan.index');
+
 // Modul Akun, Anabul & Paket (Yusuf)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
@@ -70,12 +75,12 @@ Route::middleware(['auth', 'role:user'])->group(function () {
         ]);
     })->name('dashboard');
 
-    Route::get('/anabul', [PetController::class, 'index'])->name('pets.index');
-    Route::get('/anabul/create', [PetController::class, 'create'])->name('pets.create');
-    Route::post('/anabul', [PetController::class, 'store'])->name('pets.store');
-    Route::get('/anabul/{pet}/edit', [PetController::class, 'edit'])->name('pets.edit');
-    Route::put('/anabul/{pet}', [PetController::class, 'update'])->name('pets.update');
-    Route::delete('/anabul/{pet}', [PetController::class, 'destroy'])->name('pets.destroy');
+    Route::get('/anabul', [PetController::class, 'index'])->name('anabul.index');
+    Route::get('/anabul/create', [PetController::class, 'create'])->name('anabul.create');
+    Route::post('/anabul', [PetController::class, 'store'])->name('anabul.store');
+    Route::get('/anabul/{pet}/edit', [PetController::class, 'edit'])->name('anabul.edit');
+    Route::put('/anabul/{pet}', [PetController::class, 'update'])->name('anabul.update');
+    Route::delete('/anabul/{pet}', [PetController::class, 'destroy'])->name('anabul.destroy');
 });
 
 Route::prefix('admin/galeri')->name('admin.galeri.')->group(function () {
