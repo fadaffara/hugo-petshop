@@ -22,7 +22,9 @@ Route::get('/', function () {
 
 Route::prefix('admin/galeri')->name('admin.galeri.')->group(function () {
     Route::get('/', [GaleriController::class, 'index'])->name('index');
+    Route::get('/create', [GaleriController::class, 'create'])->name('create');
     Route::post('/', [GaleriController::class, 'store'])->name('store');
+    Route::get('/{gallery}/edit', [GaleriController::class, 'edit'])->name('edit');
     Route::put('/{gallery}', [GaleriController::class, 'update'])->name('update');
     Route::patch('/{gallery}/visibility', [GaleriController::class, 'toggleVisibility'])->name('visibility');
     Route::delete('/{gallery}', [GaleriController::class, 'destroy'])->name('destroy');

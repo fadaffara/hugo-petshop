@@ -1,5 +1,3 @@
-import './admin-gallery';
-
 document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) {
         return;

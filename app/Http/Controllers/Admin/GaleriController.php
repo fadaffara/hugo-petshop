@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Gallery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -15,14 +16,14 @@ class GaleriController extends Controller
 {
     public function index(Request $request): View|JsonResponse
     {
-        $galleries = Gallery::query()
+        $allGalleries = Gallery::query()
             ->orderBy('sort_order')
             ->orderByDesc('id')
             ->get();
 
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
-                'data' => $galleries->map(fn (Gallery $gallery) => [
+                'data' => $allGalleries->map(fn (Gallery $gallery) => [
                     'id' => $gallery->id,
                     'title' => $gallery->title,
                     'category' => $gallery->category,
@@ -35,12 +36,24 @@ class GaleriController extends Controller
             ]);
         }
 
+        $selectedCategory = $request->query('category', 'all');
+        $galleries = $selectedCategory === 'all'
+            ? $allGalleries
+            : $allGalleries->where('category', $selectedCategory)->values();
+
         return view('admin.galeri', [
             'galleries' => $galleries,
+            'allGalleries' => $allGalleries,
+            'selectedCategory' => $selectedCategory,
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function create(): View
+    {
+        return view('admin.galeri-create');
+    }
+
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'photos' => ['required', 'array', 'min:1'],
@@ -84,12 +97,25 @@ class GaleriController extends Controller
             ]);
         }
 
-        return response()->json([
-            'message' => 'Foto berhasil diupload.',
-        ], 201);
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json([
+                'message' => 'Foto berhasil diupload.',
+            ], 201);
+        }
+
+        return redirect()
+            ->route('admin.galeri.index')
+            ->with('success', 'Foto berhasil diupload.');
     }
 
-    public function update(Request $request, Gallery $gallery): JsonResponse
+    public function edit(Gallery $gallery): View
+    {
+        return view('admin.galeri-edit', [
+            'gallery' => $gallery,
+        ]);
+    }
+
+    public function update(Request $request, Gallery $gallery): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -116,36 +142,54 @@ class GaleriController extends Controller
         $gallery->visible = $request->boolean('visible');
         $gallery->save();
 
-        return response()->json([
-            'id' => $gallery->id,
-            'title' => $gallery->title,
-            'category' => $gallery->category,
-            'categoryLabel' => $gallery->category_label,
-            'imageUrl' => asset($gallery->image),
-            'alt' => $gallery->alt ?? $gallery->title,
-            'visible' => $gallery->visible,
-        ]);
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json([
+                'id' => $gallery->id,
+                'title' => $gallery->title,
+                'category' => $gallery->category,
+                'categoryLabel' => $gallery->category_label,
+                'imageUrl' => asset($gallery->image),
+                'alt' => $gallery->alt ?? $gallery->title,
+                'visible' => $gallery->visible,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.galeri.index')
+            ->with('success', 'Data foto berhasil diperbarui.');
     }
 
-    public function toggleVisibility(Gallery $gallery): JsonResponse
+    public function toggleVisibility(Request $request, Gallery $gallery): RedirectResponse|JsonResponse
     {
         $gallery->visible = ! $gallery->visible;
         $gallery->save();
 
-        return response()->json([
-            'id' => $gallery->id,
-            'visible' => $gallery->visible,
-        ]);
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json([
+                'id' => $gallery->id,
+                'visible' => $gallery->visible,
+            ]);
+        }
+
+        return redirect()
+            ->back()
+            ->with('success', 'Status tampil foto berhasil diubah.');
     }
 
-    public function destroy(Gallery $gallery): JsonResponse
+    public function destroy(Request $request, Gallery $gallery): RedirectResponse|JsonResponse
     {
         $this->deleteStoredFile($gallery->image);
         $gallery->delete();
 
-        return response()->json([
-            'deleted' => true,
-        ]);
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json([
+                'deleted' => true,
+            ]);
+        }
+
+        return redirect()
+            ->back()
+            ->with('success', 'Foto berhasil dihapus.');
     }
 
     private function deleteStoredFile(string $imagePath): void
