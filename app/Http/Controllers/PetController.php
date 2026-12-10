@@ -2,96 +2,194 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Pet;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class PetController extends Controller
 {
-    private function dummyPets(): array
+    private function isApiRequest(Request $request): bool
     {
-        return [
-            [
-                'id' => 1,
-                'name' => 'Momo',
-                'species' => 'Kucing',
-                'gender' => 'Betina',
-                'breed' => 'Persia',
-                'age' => '2 tahun',
-                'weight' => '3,8 kg',
-                'hotel_size' => 'Kucing',
-                'notes' => 'Takut hair dryer, lebih tenang kalau dipegang pelan (Groom)',
-                'reservations_count' => 4,
-                'reports_count' => 2,
-                'photo' => null,
-            ],
-            [
-                'id' => 2,
-                'name' => 'Coco',
-                'species' => 'Anjing',
-                'gender' => 'Jantan',
-                'breed' => 'Pomeranian',
-                'age' => '3 tahun',
-                'weight' => '3,2 kg',
-                'hotel_size' => 'Small (<= 4 kg)',
-                'notes' => 'Alergi sampo wangi, pakai sampo bawaan sendiri (Groom)',
-                'reservations_count' => 2,
-                'reports_count' => 1,
-                'photo' => null,
-            ],
-            [
-                'id' => 3,
-                'name' => 'Bruno',
-                'species' => 'Anjing',
-                'gender' => 'Jantan',
-                'breed' => 'Golden Retriever',
-                'age' => '4 tahun',
-                'weight' => '28 kg',
-                'hotel_size' => 'Large (> 10 kg)',
-                'notes' => null,
-                'reservations_count' => 1,
-                'reports_count' => 0,
-                'photo' => null,
-            ],
-        ];
+        return $request->wantsJson() || $request->is('api/*');
     }
 
-    public function index(): View
+    private function authorizeOwner(Request $request, Pet $pet): void
     {
-        return view('user.pets.index', [
+        if (
+            Schema::hasColumn('pets', 'user_id')
+            && $request->user()
+            && (int) $pet->user_id !== (int) $request->user()->id
+        ) {
+            abort(403, 'Anda tidak memiliki akses ke data anabul ini.');
+        }
+    }
+
+    private function preparePayload(Request $request, array $validated, ?Pet $existingPet = null): array
+    {
+        if (Schema::hasColumn('pets', 'user_id') && $request->user() && ! $existingPet) {
+            $validated['user_id'] = $request->user()->id;
+        }
+
+        if (isset($validated['age'])) {
+            if (Schema::hasColumn('pets', 'age_months') && ! Schema::hasColumn('pets', 'age')) {
+                $validated['age_months'] = (int) preg_replace('/[^0-9]/', '', (string) $validated['age']);
+                unset($validated['age']);
+            } elseif (! Schema::hasColumn('pets', 'age')) {
+                unset($validated['age']);
+            }
+        }
+
+        if ($request->hasFile('photo_path')) {
+            if ($existingPet && ! empty($existingPet->photo_path) && str_starts_with($existingPet->photo_path, 'storage/')) {
+                Storage::disk('public')->delete(substr($existingPet->photo_path, 8));
+            }
+
+            $path = $request->file('photo_path')->store('pets', 'public');
+            $validated['photo_path'] = 'storage/' . $path;
+        }
+
+        return $validated;
+    }
+
+    public function index(Request $request): View|JsonResponse
+    {
+        $query = Pet::query();
+
+        if (Schema::hasColumn('pets', 'user_id') && $request->user()) {
+            $query->where('user_id', $request->user()->id);
+        }
+
+        $pets = $query->latest()->get();
+
+        if ($this->isApiRequest($request)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Daftar data anabul berhasil diambil.',
+                'data' => $pets,
+            ]);
+        }
+
+        return view('user.anabul', [
             'pageTitle' => 'Anabul Saya',
-            'currentDate' => 'Sabtu, 5 Desember 2026',
-            'unreadNotifications' => 1,
-            'pets' => $this->dummyPets(),
-            'openCreateModal' => false,
+            'pets' => $pets,
         ]);
     }
 
     public function create(): View
     {
-        return view('user.pets.index', [
+        return view('user.anabul-create', [
             'pageTitle' => 'Tambah Anabul',
-            'currentDate' => 'Sabtu, 5 Desember 2026',
-            'unreadNotifications' => 1,
-            'pets' => $this->dummyPets(),
-            'openCreateModal' => true,
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
-        return redirect()->route('pets.index')
-            ->with('status', 'Data anabul "' . ($request->input('name') ?: 'Anabul baru') . '" berhasil disimpan (mode slicing).');
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'species' => ['required', 'string', 'max:50'],
+            'gender' => ['required', 'string', 'max:20'],
+            'breed' => ['required', 'string', 'max:100'],
+            'age' => ['nullable', 'string', 'max:50'],
+            'weight_kg' => ['required', 'numeric', 'min:0.1', 'max:200'],
+            'hotel_size' => ['required', 'string', 'max:50'],
+            'photo_path' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $payload = $this->preparePayload($request, $validated);
+        $pet = Pet::create($payload);
+
+        if ($this->isApiRequest($request)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data anabul berhasil ditambahkan.',
+                'data' => $pet,
+            ], 201);
+        }
+
+        return redirect()
+            ->route('pets.index')
+            ->with('success', 'Data anabul ' . $pet->name . ' berhasil ditambahkan.');
     }
 
-    public function update(Request $request, int $pet): RedirectResponse
+    public function show(Request $request, Pet $pet): JsonResponse
     {
-        return redirect()->route('pets.index')
-            ->with('status', 'Perubahan data anabul berhasil disimpan (mode slicing).');
+        $this->authorizeOwner($request, $pet);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Detail data anabul berhasil diambil.',
+            'data' => $pet,
+        ]);
     }
 
-    public function destroy(int $pet): RedirectResponse
+    public function edit(Request $request, Pet $pet): View
     {
-        return back()->with('status', 'Data anabul berhasil dihapus (mode slicing).');
+        $this->authorizeOwner($request, $pet);
+
+        return view('user.anabul-edit', [
+            'pageTitle' => 'Edit Anabul',
+            'pet' => $pet,
+        ]);
+    }
+
+    public function update(Request $request, Pet $pet): RedirectResponse|JsonResponse
+    {
+        $this->authorizeOwner($request, $pet);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'species' => ['required', 'string', 'max:50'],
+            'gender' => ['required', 'string', 'max:20'],
+            'breed' => ['required', 'string', 'max:100'],
+            'age' => ['nullable', 'string', 'max:50'],
+            'weight_kg' => ['required', 'numeric', 'min:0.1', 'max:200'],
+            'hotel_size' => ['required', 'string', 'max:50'],
+            'photo_path' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $payload = $this->preparePayload($request, $validated, $pet);
+        $pet->update($payload);
+
+        if ($this->isApiRequest($request)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data anabul berhasil diperbarui.',
+                'data' => $pet->fresh(),
+            ]);
+        }
+
+        return redirect()
+            ->route('pets.index')
+            ->with('success', 'Data anabul ' . $pet->name . ' berhasil diperbarui.');
+    }
+
+    public function destroy(Request $request, Pet $pet): RedirectResponse|JsonResponse
+    {
+        $this->authorizeOwner($request, $pet);
+
+        $petName = $pet->name;
+
+        if (! empty($pet->photo_path) && str_starts_with($pet->photo_path, 'storage/')) {
+            Storage::disk('public')->delete(substr($pet->photo_path, 8));
+        }
+
+        $pet->delete();
+
+        if ($this->isApiRequest($request)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data anabul berhasil dihapus.',
+            ]);
+        }
+
+        return redirect()
+            ->route('pets.index')
+            ->with('success', 'Data anabul ' . $petName . ' berhasil dihapus.');
     }
 }

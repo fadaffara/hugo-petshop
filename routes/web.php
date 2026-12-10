@@ -1,8 +1,14 @@
 <?php
 
 use App\Http\Controllers\Admin\GaleriController;
+use App\Http\Controllers\Admin\PaketController;
 use App\Http\Controllers\Admin\PengaturanController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\PetController;
+use App\Models\Pet;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 
 Route::get('/', function () {
     return view('welcome');
@@ -13,16 +19,49 @@ Route::get('/admin/galeri', [GaleriController::class, 'index'])
 Route::get('/admin/pengaturan', [PengaturanController::class, 'index'])
     ->name('admin.pengaturan.index');
 
+// Modul Paket & Harga (Yusuf)
+Route::get('/admin/paket', [PaketController::class, 'index'])
+    ->name('admin.paket.index');
+Route::get('/admin/paket/create', [PaketController::class, 'create'])
+    ->name('admin.paket.create');
+Route::post('/admin/paket', [PaketController::class, 'store'])
+    ->name('admin.paket.store');
+Route::get('/admin/paket/{paket}/edit', [PaketController::class, 'edit'])
+    ->name('admin.paket.edit');
+Route::put('/admin/paket/{paket}', [PaketController::class, 'update'])
+    ->name('admin.paket.update');
+Route::delete('/admin/paket/{paket}', [PaketController::class, 'destroy'])
+    ->name('admin.paket.destroy');
+
 // Modul Akun, Anabul & Paket (Yusuf)
-Route::get('/login', [\App\Http\Controllers\Auth\LoginController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [\App\Http\Controllers\Auth\LoginController::class, 'login']);
-Route::post('/logout', [\App\Http\Controllers\Auth\LoginController::class, 'logout'])->name('logout');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [LoginController::class, 'login']);
 
-Route::get('/register', [\App\Http\Controllers\Auth\RegisterController::class, 'showRegistrationForm'])->name('register');
-Route::post('/register', [\App\Http\Controllers\Auth\RegisterController::class, 'register']);
+    Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register']);
+});
 
-Route::get('/anabul', [\App\Http\Controllers\PetController::class, 'index'])->name('pets.index');
-Route::get('/anabul/create', [\App\Http\Controllers\PetController::class, 'create'])->name('pets.create');
-Route::post('/anabul', [\App\Http\Controllers\PetController::class, 'store'])->name('pets.store');
-Route::put('/anabul/{pet}', [\App\Http\Controllers\PetController::class, 'update'])->name('pets.update');
-Route::delete('/anabul/{pet}', [\App\Http\Controllers\PetController::class, 'destroy'])->name('pets.destroy');
+Route::post('/logout', [LoginController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+Route::middleware(['auth', 'role:user'])->group(function () {
+    Route::get('/dashboard', function () {
+        $petsQuery = Pet::query();
+        if (Schema::hasColumn('pets', 'user_id')) {
+            $petsQuery->where('user_id', auth()->id());
+        }
+
+        return view('user.dashboard', [
+            'pets' => $petsQuery->latest()->get(),
+        ]);
+    })->name('dashboard');
+
+    Route::get('/anabul', [PetController::class, 'index'])->name('pets.index');
+    Route::get('/anabul/create', [PetController::class, 'create'])->name('pets.create');
+    Route::post('/anabul', [PetController::class, 'store'])->name('pets.store');
+    Route::get('/anabul/{pet}/edit', [PetController::class, 'edit'])->name('pets.edit');
+    Route::put('/anabul/{pet}', [PetController::class, 'update'])->name('pets.update');
+    Route::delete('/anabul/{pet}', [PetController::class, 'destroy'])->name('pets.destroy');
+});

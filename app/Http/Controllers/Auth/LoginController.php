@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class LoginController extends Controller
@@ -15,14 +17,34 @@ class LoginController extends Controller
         ]);
     }
 
-    public function login(): RedirectResponse
+    public function login(Request $request): RedirectResponse
     {
-        // Mode slicing UI: belum terhubung ke database
-        return back()->with('status', 'Simulasi login berhasil (mode slicing).');
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            return back()
+                ->withErrors(['email' => 'Email atau kata sandi tidak sesuai.'])
+                ->onlyInput('email');
+        }
+
+        $request->session()->regenerate();
+
+        if ($request->user()->role === 'admin') {
+            return redirect()->intended(route('admin.galeri.index'));
+        }
+
+        return redirect()->intended(route('dashboard'));
     }
 
-    public function logout(): RedirectResponse
+    public function logout(Request $request): RedirectResponse
     {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         return redirect()->route('login');
     }
 }
