@@ -6,8 +6,8 @@ use App\Http\Controllers\Admin\PengaturanController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\PetController;
-use App\Models\Pet;
 use App\Models\Gallery;
+use App\Models\Pet;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -76,6 +76,8 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/anabul/{pet}/edit', [PetController::class, 'edit'])->name('pets.edit');
     Route::put('/anabul/{pet}', [PetController::class, 'update'])->name('pets.update');
     Route::delete('/anabul/{pet}', [PetController::class, 'destroy'])->name('pets.destroy');
+});
+
 Route::prefix('admin/galeri')->name('admin.galeri.')->group(function () {
     Route::get('/', [GaleriController::class, 'index'])->name('index');
     Route::get('/create', [GaleriController::class, 'create'])->name('create');
