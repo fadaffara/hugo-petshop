@@ -27,9 +27,13 @@
     --color-neutral-800: #2b2824;
     --color-neutral-900: #1c1a17;
     --color-accent-orange-500: #f0913a;
+    --color-marketplace-shopee: #ee4d2d;
+    --color-marketplace-whatsapp: #25d366;
     --color-cream-50: #fffbf3;
 
     --color-bg-page: #fffbf3;
+    --color-bg-cta: #fdf3dc;
+    --color-bg-map: #f7f1e3;
     --color-bg-surface: #ffffff;
     --color-bg-subtle: #f2efe9;
     --color-bg-muted: #fef6e7;
@@ -133,4 +137,21 @@
     --radius-xl: 20px;
     --radius-2xl: 24px;
     --radius-pill: 999px;
+
+    --shadow-cta: 2px 2px 2px color-mix(in srgb, var(--color-action-primary) 40%, transparent);
+    --shadow-hero: 2px 2px 4px 0 color-mix(in srgb, var(--color-action-primary) 40%, transparent);
+}
+
+@layer components {
+    .drop-shadow-cta {
+        filter: drop-shadow(var(--shadow-cta));
+    }
+
+    .hero-organic-shape {
+        clip-path: url("#hero-organic-shape");
+    }
+
+    .hero-organic-shadow {
+        filter: drop-shadow(var(--shadow-hero));
+    }
 }

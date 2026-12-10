@@ -30,8 +30,12 @@ Tailwind color utilities use the token suffix after `--color-`. Use `bg-*`, `tex
 | `--color-neutral-800` | `bg-neutral-800` | `#2b2824` |
 | `--color-neutral-900` | `bg-neutral-900` | `#1c1a17` |
 | `--color-accent-orange-500` | `bg-accent-orange-500` | `#f0913a` |
+| `--color-marketplace-shopee` | `bg-marketplace-shopee` | `#ee4d2d` |
+| `--color-marketplace-whatsapp` | `bg-marketplace-whatsapp` | `#25d366` |
 | `--color-cream-50` | `bg-cream-50` | `#fffbf3` |
 | `--color-bg-page` | `bg-bg-page` | `#fffbf3` |
+| `--color-bg-cta` | `bg-bg-cta` | `#fdf3dc` |
+| `--color-bg-map` | `bg-bg-map` | `#f7f1e3` |
 | `--color-bg-surface` | `bg-bg-surface` | `#ffffff` |
 | `--color-bg-subtle` | `bg-bg-subtle` | `#f2efe9` |
 | `--color-bg-muted` | `bg-bg-muted` | `#fef6e7` |
@@ -100,8 +104,8 @@ Components live in [`resources/views/components/`](resources/views/components/).
 
 | Component | Props and variants |
 |---|---|
-| `<x-button>` | `variant`: `primary` (default), `secondary`, `ghost`; `size`: `md` (default), `sm`; `state`: `default` (default), `hover`; `type` defaults to `button`. Optional `icon` slot. |
-| `<x-button-tab>` | `tab`: `right` (default), `bottom`; `state`: `default` (default), `hover`; `type` defaults to `button`. Optional `icon` slot; defaults to the calendar icon. |
+| `<x-button>` | `variant`: `primary` (default), `secondary`, `ghost`, `step`, `step-active`, `marketplace-shopee`, `marketplace-tiktok`, `marketplace-whatsapp`, `footer-outline-primary`, `footer-outline-whatsapp`, `footer-primary`, `footer-icon`; `step` variants use the 12px rounded-rectangle shape. `size`: `md` (default), `sm`, `footer`, `footer-lg`, `icon`; `state`: `default` (default), `hover`; `type` defaults to `button`. Optional `contentClass` and `icon` slot. |
+| `<x-button-tab>` | `tab`: `right` (default), `bottom`; `state`: `default` (default), `hover`; optional `href` renders a link, otherwise `type` defaults to `button`. Its 52px pill overlaps the 44px icon tab; `bottom` adds 30px spacing. Optional `icon` slot; defaults to the calendar icon. |
 | `<x-input>` | `name`, `label`, `state` (`default`, `focus`, `error`), `helper`, `showHelper`, `showTrailing`, `type`, `value`, `placeholder`, `wrapperClass`. Optional `leadingIcon` and `trailingIcon` slots. |
 | `<x-stat-card>` | `label`, `value`, `highlighted` (default `false`). Optional `icon` slot. |
 | `<x-badge-status>` | `status`: `Menunggu Pembayaran` (default), `Menunggu Verifikasi`, `Disetujui`, `Selesai`, `Dibatalkan`. |
@@ -109,6 +113,13 @@ Components live in [`resources/views/components/`](resources/views/components/).
 | `<x-sidebar-admin>` | `activeItem`, `name`, `subtitle`, `avatar`. Active item defaults to `Beranda`. |
 | `<x-sidebar-user>` | `activeItem`, `name`, `subtitle`, `avatar`. Active item defaults to `Beranda`. |
 | `<x-admin-topbar>` | `date`, `count`, `showCount` (default `true`). |
+| `<x-landing.services>` | Landing-page service list. Grooming and Pet Hotel detail panels toggle with accessible `+` / `−` controls. |
+| `<x-landing.gallery>` | Optional `galleries` array or collection of photo records with a `category` slug (`grooming`, `pet-hotel`, `toko`), an `image` path, and optional `thumbnail` / `alt`. Defaults to the local Figma sample photos. |
+| `<x-healthy-report-card>` | `petName`, `breed`, `age`, `weight`, `date`, `gender`, `reportId`, `photo`, `checklistItems` (array of `label` / `status` rows, status `check` or `warning`), and `notes` (array of strings). Missing local photos fall back to the pet initial. |
+| `<x-landing.why-choose-us>` | Dark full-bleed “KENAPA PILIH HUGO?” section with five static service steps and a three-image Healthy Report Card deck. |
+| `<x-landing.reviews>` | Static WhatsApp testimonial cards with a WhatsApp CTA link. |
+| `<x-landing.faq>` | Four category tabs with accessible Indonesian Q&A accordions and a WhatsApp help CTA. No props. |
+| `<x-landing.footer>` | Full-bleed final reservation CTA, business information, opening hours, map link, social links, and legal bar. No props. |
 
 ```blade
 <x-button variant="primary">Buat reservasi</x-button>
@@ -124,6 +135,31 @@ Components live in [`resources/views/components/`](resources/views/components/).
 <x-sidebar-admin active-item="Reservasi" name="Julio Adinugroho" />
 <x-sidebar-user active-item="Buat Reservasi" name="Rina Ipsum" />
 <x-admin-topbar date="Senin, 16 November 2026" count="3" />
+<x-landing.services />
+<x-landing.gallery />
+<x-landing.why-choose-us />
+<x-landing.reviews />
+<x-landing.faq />
+<x-landing.footer />
+```
+
+```blade
+<x-landing.gallery :galleries="$galleryRecords" />
+```
+
+```blade
+<x-healthy-report-card
+    pet-name="Luna"
+    breed="Domestic Shorthair"
+    age="3 Year"
+    weight="2.8 kg"
+    date="02 • 03 • 2026"
+    gender="Male"
+    report-id="982 • 124 • 908"
+    photo="images/landing/report-card-garry.png"
+    :checklist-items="[['label' => 'Cek telinga & kuku', 'status' => 'check']]"
+    :notes="['Lanjutkan perawatan rutin di rumah.']"
+/>
 ```
 
 ```blade
@@ -135,8 +171,18 @@ Components live in [`resources/views/components/`](resources/views/components/).
 </x-input>
 ```
 
+## Shadows
+
+- `drop-shadow-cta`: 2px 2px 2px action-primary at 40% opacity.
+- `shadow-hero`: 2px 2px 4px action-primary at 40% opacity.
+
 ## UI rules
 
 - Use semantic theme utilities for colors and typography; do not hardcode hex values in views.
 - Reuse these Blade components for buttons, fields, status badges, stats, navigation, and the admin top bar instead of creating one-off styles.
+- Service rows use accessible disclosure buttons and tokenized detail panels; keep the closed state flat on the page background.
+- Gallery photos are supplied as public image paths and grouped by the supported category slugs; keep color and typography styles on the theme tokens.
+- Healthy report cards accept local `public/` image paths and checklist statuses `check` or `warning`; use `<x-landing.why-choose-us />` for the five-step experience and its three-card deck.
+- FAQ categories use keyboard-accessible tabs and accordion buttons; keep question copy and interaction states in `<x-landing.faq />`.
+- The final CTA and footer use `<x-landing.footer />`; use the `bg-bg-cta` and `bg-bg-map` theme tokens for its warm CTA and map surfaces.
 - Keep variants within the supported props above. If a reusable design variant is missing, update the component and theme rather than duplicating its styling at call sites.
