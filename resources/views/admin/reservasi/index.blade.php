@@ -892,11 +892,13 @@
                             </div>
                             <div class="flex items-center gap-2">
                                 <label class="{{ $rekapDateFieldClass }}">
+                                    <svg class="size-5 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
                                     <span class="sr-only">Dari tanggal</span>
                                     <input type="date" name="rekap_dari" value="{{ $rekap['date_from'] }}" class="w-full min-w-0 border-0 bg-transparent p-0 text-dashboard-body text-text-primary focus:outline-none focus:ring-0">
                                 </label>
                                 <span class="text-text-tertiary" aria-hidden="true">–</span>
                                 <label class="{{ $rekapDateFieldClass }}">
+                                    <svg class="size-5 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
                                     <span class="sr-only">Sampai tanggal</span>
                                     <input type="date" name="rekap_sampai" value="{{ $rekap['date_to'] }}" class="w-full min-w-0 border-0 bg-transparent p-0 text-dashboard-body text-text-primary focus:outline-none focus:ring-0">
                                 </label>
@@ -922,9 +924,11 @@
 
                         <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-muted px-4 py-3">
                             <p class="font-semibold text-text-primary">{{ $rekap['count'] }} reservasi akan diexport</p>
-                            <button type="submit" formaction="{{ route('admin.reservasi.index') }}" name="modal" value="rekap" class="text-dashboard-label font-semibold text-text-secondary underline hover:text-text-primary">
-                                Perbarui jumlah
-                            </button>
+                            <noscript>
+                                <button type="submit" formaction="{{ route('admin.reservasi.index') }}" name="modal" value="rekap" class="text-dashboard-label font-semibold text-text-secondary underline hover:text-text-primary">
+                                    Perbarui jumlah
+                                </button>
+                            </noscript>
                         </div>
 
                         <div class="flex flex-wrap justify-end gap-2">
@@ -946,6 +950,35 @@
                     </form>
                 </section>
             </div>
+
+            <script>
+                (() => {
+                    // Jumlah reservasi diperbarui otomatis saat rentang tanggal atau kategori diganti.
+                    const form = document.querySelector('[data-rekap-form]');
+
+                    form.addEventListener('change', (event) => {
+                        if (! event.target.matches('[name="rekap_dari"], [name="rekap_sampai"], [name="kategori[]"]')) {
+                            return;
+                        }
+
+                        const url = new URL(@json(route('admin.reservasi.index')));
+                        url.searchParams.set('modal', 'rekap');
+
+                        new FormData(form).forEach((value, key) => {
+                            if (['rekap_dari', 'rekap_sampai', 'kategori[]'].includes(key)) {
+                                url.searchParams.append(key, value);
+                            }
+                        });
+
+                        if (! url.searchParams.has('kategori[]')) {
+                            // Tanpa kategori tercentang: kirim nilai kosong agar tidak kembali ke bawaan "semua kategori".
+                            url.searchParams.append('kategori[]', '');
+                        }
+
+                        window.location.assign(url.toString());
+                    });
+                })();
+            </script>
         @endif
 
         {{-- ================= MODAL TAMBAH RESERVASI MANUAL ================= --}}

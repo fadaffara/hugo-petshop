@@ -511,3 +511,13 @@ test('filtering by one date lists only reservations scheduled on that date, incl
         ->assertDontSee('Sesudah Tanggal')
         ->assertDontSee('Sebelum Tanggal');
 });
+
+test('rekap modal counts nothing when every category is unticked', function () {
+    storedReservation(groomingPackage(), '2026-12-15', Reservation::DISETUJUI);
+
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', ['modal' => 'rekap', 'kategori' => ['']]))
+        ->assertOk()
+        ->assertSee('0 reservasi akan diexport')
+        ->assertDontSee('name="kategori[]" value="grooming" checked', false);
+});
