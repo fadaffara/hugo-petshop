@@ -7,6 +7,7 @@
 
 @php
     $displayName = $name ?? auth()->user()?->name ?? 'Pelanggan';
+    $resolvedActiveItem = request()->routeIs('riwayat.*', 'health-report.*') ? 'Riwayat' : $activeItem;
     $items = [
         [
             'label' => 'Beranda',
@@ -26,7 +27,7 @@
         [
             'label' => 'Riwayat',
             'icon' => 'clock.svg',
-            'href' => '#',
+            'href' => route('riwayat.index'),
         ],
     ];
 @endphp
@@ -50,7 +51,7 @@
         <x-sidebar-item
             :label="$item['label']"
             :href="$item['href']"
-            :state="$activeItem === $item['label'] ? 'active' : 'default'"
+            :state="$resolvedActiveItem === $item['label'] ? 'active' : 'default'"
         >
             <x-slot:icon>
                 <img src="{{ asset('images/design-system/' . $item['icon']) }}" alt="">

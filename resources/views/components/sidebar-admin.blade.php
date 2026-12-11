@@ -9,6 +9,7 @@
     $resolvedActiveItem = match (true) {
         request()->routeIs('admin.dashboard') => 'Beranda',
         request()->routeIs('admin.pelanggan.*') => 'Pelanggan',
+        request()->routeIs('admin.health-report.*') => 'Health Report',
         default => $activeItem,
     };
 
@@ -18,7 +19,7 @@
                 ['label' => 'Beranda', 'icon' => 'house.svg', 'href' => route('admin.dashboard')],
                 ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => (string) \App\Models\Reservation::whereIn('status', ['menunggu_pembayaran', 'menunggu_verifikasi'])->count(), 'href' => route('admin.reservasi.index')],
                 ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg', 'href' => route('admin.jadwal.index')],
-                ['label' => 'Health Report', 'icon' => 'clipboard-text.svg', 'href' => '#'],
+                ['label' => 'Health Report', 'icon' => 'clipboard-text.svg', 'href' => route('admin.health-report.index')],
                 ['label' => 'Pelanggan', 'icon' => 'user.svg', 'href' => route('admin.pelanggan.index')],
             ],
         ],
