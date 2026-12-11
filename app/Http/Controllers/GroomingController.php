@@ -58,7 +58,53 @@ class GroomingController extends Controller
             return response()->json(['data' => $data]);
         }
 
-        return view('grooming.create', $data);
+        return view('grooming.create', $data + [
+            'dateOptions' => $this->upcomingDateOptions($setting),
+            'latestReservation' => $this->latestBookedReservation($request),
+        ]);
+    }
+
+    /**
+     * Pilihan cepat 7 hari ke depan beserta jumlah jam yang masih bisa dipesan.
+     *
+     * @return list<array{date: string, day: string, label: string, available: int, closed: bool}>
+     */
+    private function upcomingDateOptions(ScheduleSetting $setting): array
+    {
+        $options = [];
+
+        foreach (range(0, 6) as $offset) {
+            $date = today()->addDays($offset);
+            $availability = $setting->groomingAvailability($date);
+
+            $options[] = [
+                'date' => $date->toDateString(),
+                'day' => $offset === 0 ? 'Hari ini' : ($offset === 1 ? 'Besok' : $date->locale('id')->translatedFormat('D')),
+                'label' => $date->locale('id')->translatedFormat('j M'),
+                'available' => collect($availability['slot'])->where('tersedia', true)->count(),
+                'closed' => $availability['tutup'],
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * Reservasi yang baru saja dibuat (kode dari flash session), hanya bila milik user yang login.
+     */
+    private function latestBookedReservation(Request $request): ?Reservation
+    {
+        $code = $request->session()->get('kode_booking');
+
+        if (! is_string($code) || $request->user() === null) {
+            return null;
+        }
+
+        return Reservation::query()
+            ->with('service:id,name')
+            ->where('kode_booking', $code)
+            ->where('user_id', $request->user()->id)
+            ->first();
     }
 
     /**
@@ -90,6 +136,7 @@ class GroomingController extends Controller
             ],
             'jam' => ['required', 'date_format:H:i'],
             'no_hp_pemilik' => ['required', 'string', 'regex:/^[0-9+\-\s]{8,20}$/'],
+            'kondisi_sehat' => ['nullable', 'boolean'],
             'ada_kutu' => ['nullable', 'boolean'],
             'galak_agresif' => ['nullable', 'boolean'],
             'catatan_pemilik' => ['nullable', 'string', 'max:500'],
@@ -133,7 +180,8 @@ class GroomingController extends Controller
             $total = (int) $service->price;
             $deposit = min(max((int) $service->dp_amount, 0), $total);
             $needsPayment = $deposit > 0;
-            $hasScreeningConcern = $this->isChecked($validated, 'ada_kutu') || $this->isChecked($validated, 'galak_agresif');
+            $isHealthy = $this->isChecked($validated, 'kondisi_sehat', true);
+            $hasScreeningConcern = ! $isHealthy || $this->isChecked($validated, 'ada_kutu') || $this->isChecked($validated, 'galak_agresif');
 
             return Reservation::create([
                 'kode_booking' => Reservation::generateKodeBooking('GRM', $date),
@@ -163,6 +211,7 @@ class GroomingController extends Controller
                 'batas_bayar_at' => $needsPayment ? now()->addHours($this->paymentDeadlineHours()) : null,
                 'disetujui_at' => $needsPayment ? null : now(),
                 'disetujui_oleh' => $needsPayment ? null : 'Sistem (tanpa DP)',
+                'kondisi_sehat' => $isHealthy,
                 'ada_kutu' => $this->isChecked($validated, 'ada_kutu'),
                 'galak_agresif' => $this->isChecked($validated, 'galak_agresif'),
                 'catatan_pemilik' => $validated['catatan_pemilik'] ?? null,
@@ -230,9 +279,9 @@ class GroomingController extends Controller
     /**
      * @param  array<string, mixed>  $validated
      */
-    private function isChecked(array $validated, string $field): bool
+    private function isChecked(array $validated, string $field, bool $default = false): bool
     {
-        return filter_var($validated[$field] ?? false, FILTER_VALIDATE_BOOLEAN);
+        return filter_var($validated[$field] ?? $default, FILTER_VALIDATE_BOOLEAN);
     }
 
     /**

@@ -421,3 +421,150 @@ test('booking form renders as a plain html form for a signed in customer', funct
         ->toMatch('/name="service_id"\s+value="'.$service->id.'"/')
         ->toMatch('/name="pet_id"\s+value="'.$pet->id.'"/');
 });
+
+test('booking page renders every step of the plain html booking flow', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+    ScheduleClosure::create(['tanggal' => '2026-12-16', 'layanan' => 'grooming', 'tutup' => true]);
+
+    $response = $this->actingAs($customer)
+        ->get(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->assertOk()
+        ->assertSee('Pesan Grooming')
+        ->assertSee($customer->name)
+        ->assertSee('Senin, 14 Desember 2026')
+        ->assertSee('data-step="tanggal"', false)
+        ->assertSee('data-step="jam"', false)
+        ->assertSee('data-step="paket"', false)
+        ->assertSee('data-step="anabul"', false)
+        ->assertSee('data-step="kondisi"', false)
+        ->assertSee('action="'.route('grooming.create').'" method="GET"', false)
+        ->assertSee('action="'.route('grooming.store').'" method="POST"', false)
+        ->assertSee('Cek jam kosong')
+        ->assertSee('Hari ini · 14 Des')
+        ->assertSee('Besok · 15 Des')
+        ->assertSee('Paket Kucing')
+        ->assertSee('Rp 65.000')
+        ->assertSee('DP Rp 20.000')
+        ->assertSee('Luna')
+        ->assertSee('+ Tambah anabul lain')
+        ->assertSee('href="'.route('anabul.create').'"', false)
+        ->assertSee('name="catatan_pemilik"', false)
+        ->assertSee('Anabul sehat (tidak demam, diare, atau luka terbuka)')
+        ->assertSee('Ada kutu / caplak')
+        ->assertSee('Mudah galak atau agresif saat dipegang')
+        ->assertSee('Dipakai admin untuk konfirmasi jadwal lewat WhatsApp.')
+        ->assertSee('Kirim reservasi')
+        ->assertDontSee('<script', false)
+        ->assertDontSee('onclick', false);
+
+    $html = $response->getContent();
+
+    expect(substr_count($html, 'data-date-option='))->toBe(7)
+        ->and(substr_count($html, 'aria-current="date"'))->toBe(1)
+        ->and($html)->toMatch('/data-variant="step-active"[^>]*>\s*<span[^>]*>\s*<span[^>]*>Besok · 15 Des/')
+        ->and($html)->toMatch('/data-date-option="2026-12-16"[^>]*>\s*<span[^>]*>\s*<span[^>]*>[^<]*<\/span>\s*<span[^>]*>Tutup<\/span>/')
+        ->and($html)->toMatch('/name="kondisi_sehat"\s+value="1"\s+checked/')
+        ->and($html)->toMatch('/name="ada_kutu"\s+value="1"\s+class/')
+        ->and($html)->toMatch('/name="service_id"\s+value="'.$service->id.'"\s+checked/')
+        ->and($html)->toMatch('/name="pet_id"\s+value="'.$pet->id.'"\s+checked/')
+        ->and($html)->not->toMatch('/<button[^>]*type="submit"[^>]*\sdisabled[\s>=]/')
+        ->and($html)->not->toMatch('/#[0-9a-fA-F]{6}\b/');
+});
+
+test('customer without pets gets a quick link to add one and cannot submit yet', function () {
+    [$customer, $pet] = groomingBookingFixture();
+    $pet->delete();
+
+    $response = $this->actingAs($customer)
+        ->get(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->assertOk()
+        ->assertSee('data-empty-pets', false)
+        ->assertSee('Belum ada anabul terdaftar. Tambahkan anabul dulu supaya bisa memesan.')
+        ->assertSee('Tambah anabul')
+        ->assertSee('href="'.route('anabul.create').'"', false);
+
+    expect($response->getContent())->toMatch('/<button[^>]*type="submit"[^>]*\sdisabled[\s>=]/');
+});
+
+test('guests see the schedule with login links instead of the contact step', function () {
+    groomingBookingFixture();
+
+    $this->get(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->assertOk()
+        ->assertSee('Masuk untuk melihat anabul kamu.')
+        ->assertSee('Masuk untuk memesan')
+        ->assertSee('href="'.route('login').'"', false)
+        ->assertDontSee('data-step="kondisi"', false)
+        ->assertDontSee('Kirim reservasi');
+});
+
+test('successful booking shows a summary card with the reservation status badge', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+
+    $response = $this->actingAs($customer)
+        ->followingRedirects()
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service))
+        ->assertOk()
+        ->assertSee('data-booking-success', false)
+        ->assertSee('Reservasi terkirim')
+        ->assertSee(Reservation::query()->sole()->kode_booking)
+        ->assertSee('15 Des 2026, 10.00')
+        ->assertSee('Menunggu Pembayaran')
+        ->assertSee('Rp 20.000');
+
+    expect($response->getContent())->toContain('bg-status-waiting-bg');
+});
+
+test('booking summary is not shown for a reservation owned by someone else', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+    $other = createGroomingReservation($service, '2026-12-15', '10:00', Reservation::DISETUJUI, ['kode_booking' => 'GRM-261215-ABCD']);
+
+    $this->actingAs($customer)
+        ->withSession(['kode_booking' => $other->kode_booking])
+        ->get(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->assertOk()
+        ->assertViewHas('latestReservation', null)
+        ->assertDontSee('GRM-261215-ABCD');
+});
+
+test('validation errors are shown next to each step and the entered values are kept', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+
+    $response = $this->actingAs($customer)
+        ->from(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->followingRedirects()
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, [
+            'service_id' => '',
+            'no_hp_pemilik' => 'telepon',
+            'kondisi_sehat' => '0',
+            'galak_agresif' => '1',
+            'catatan_pemilik' => 'Takut suara gunting',
+        ]))
+        ->assertOk()
+        ->assertSee('Reservasi belum terkirim. Periksa lagi:')
+        ->assertSee('data-field-error="service_id"', false)
+        ->assertSee('Pilih paket grooming.')
+        ->assertSee('Nomor HP hanya berisi angka, spasi, +, atau -, 8–20 karakter.')
+        ->assertSee('Takut suara gunting')
+        ->assertSee('value="telepon"', false);
+
+    expect($response->getContent())
+        ->toMatch('/name="jam"\s+value="10:00"[^>]*checked/')
+        ->toMatch('/name="kondisi_sehat"\s+value="1"\s+class/')
+        ->toMatch('/name="galak_agresif"\s+value="1"\s+checked/');
+
+    expect(Reservation::query()->count())->toBe(0);
+});
+
+test('an unchecked healthy condition is stored and flagged for review', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+
+    $this->actingAs($customer)
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, ['kondisi_sehat' => '0']))
+        ->assertSessionHasNoErrors();
+
+    $reservation = Reservation::query()->sole();
+
+    expect($reservation->kondisi_sehat)->toBeFalse()
+        ->and($reservation->perlu_pertimbangan)->toBeTrue();
+});
