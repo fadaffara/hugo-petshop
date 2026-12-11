@@ -126,12 +126,15 @@
                         @forelse ($services as $service)
                             <article class="flex items-start justify-between gap-3 rounded-md border border-border-default p-4">
                                 <div class="flex min-w-0 flex-col gap-1">
-                                    <p class="text-dashboard-body-strong font-semibold text-text-primary">{{ $service->nama_paket }}</p>
-                                    @if ($service->deskripsi)
-                                        <p class="text-dashboard-label text-text-secondary">{{ $service->deskripsi }}</p>
+                                    <p class="text-dashboard-body-strong font-semibold text-text-primary">{{ $service->name }}</p>
+                                    <p class="text-dashboard-label text-text-secondary">
+                                        {{ collect([$service->target_pet, $service->duration_note])->filter()->implode(' · ') }}
+                                    </p>
+                                    @if (! empty($service->features))
+                                        <p class="text-dashboard-label text-text-tertiary">{{ implode(', ', $service->features) }}</p>
                                     @endif
                                 </div>
-                                <p class="shrink-0 text-dashboard-body-strong font-semibold text-text-accent">{{ $formatRupiah($service->harga) }}</p>
+                                <p class="shrink-0 text-dashboard-body-strong font-semibold text-text-accent">{{ $formatRupiah($service->price) }}</p>
                             </article>
                         @empty
                             <p class="rounded-md bg-bg-subtle px-4 py-6 text-center text-dashboard-body text-text-secondary">Belum ada paket grooming aktif.</p>
@@ -143,8 +146,8 @@
 
                         @forelse ($pets as $pet)
                             <article class="flex items-center justify-between gap-3 rounded-md border border-border-default p-4">
-                                <p class="text-dashboard-body-strong font-semibold text-text-primary">{{ $pet->nama_hewan }}</p>
-                                <p class="text-dashboard-label text-text-secondary">{{ ucfirst($pet->jenis_hewan) }} · {{ rtrim(rtrim(number_format((float) $pet->berat_kg, 2, ',', ''), '0'), ',') }} kg</p>
+                                <p class="text-dashboard-body-strong font-semibold text-text-primary">{{ $pet->name }}</p>
+                                <p class="text-dashboard-label text-text-secondary">{{ $pet->species }} · {{ $pet->weight }}</p>
                             </article>
                         @empty
                             <p class="rounded-md bg-bg-subtle px-4 py-6 text-center text-dashboard-body text-text-secondary">

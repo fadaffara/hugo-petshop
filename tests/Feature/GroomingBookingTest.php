@@ -127,8 +127,8 @@ test('slot closures close one hour or override its quota', function () {
 });
 
 test('active reservations reduce the remaining quota while cancelled and expired ones do not', function () {
-    $grooming = Service::create(['kategori' => Service::GROOMING, 'nama_paket' => 'Mandi', 'harga' => 60000]);
-    $petHotel = Service::create(['kategori' => Service::PET_HOTEL, 'nama_paket' => 'Pet Hotel', 'harga_kucing' => 45000]);
+    $grooming = Service::create(['name' => 'Mandi', 'category' => 'grooming', 'price' => 60000]);
+    $petHotel = Service::create(['name' => 'Pet Hotel', 'category' => 'pet-hotel', 'price' => 40000, 'price_cat' => 45000]);
 
     createGroomingReservation($grooming, '2026-12-15', '10:00', Reservation::MENUNGGU_VERIFIKASI);
     createGroomingReservation($grooming, '2026-12-15', '10:00', Reservation::DISETUJUI);
@@ -187,13 +187,13 @@ test('invalid, past, or too distant dates fall back to the default date', functi
 ]);
 
 test('page lists active grooming packages and only the signed in user pets', function () {
-    Service::create(['kategori' => Service::GROOMING, 'nama_paket' => 'Mandi Sehat Kucing', 'harga' => 60000]);
-    Service::create(['kategori' => Service::GROOMING, 'nama_paket' => 'Paket Lama', 'harga' => 50000, 'is_active' => false]);
-    Service::create(['kategori' => Service::PET_HOTEL, 'nama_paket' => 'Pet Hotel', 'harga_kucing' => 45000]);
+    Service::create(['name' => 'Mandi Sehat Kucing', 'category' => 'grooming', 'price' => 60000]);
+    Service::create(['name' => 'Paket Lama', 'category' => 'grooming', 'price' => 50000, 'is_active' => false]);
+    Service::create(['name' => 'Penitipan Hotel', 'category' => 'pet-hotel', 'price' => 40000, 'price_cat' => 45000]);
 
     $owner = User::factory()->create();
-    $owner->pets()->create(['nama_hewan' => 'Luna', 'jenis_hewan' => 'kucing', 'jenis_kelamin' => 'betina', 'berat_kg' => 3]);
-    User::factory()->create()->pets()->create(['nama_hewan' => 'Bruno', 'jenis_hewan' => 'anjing', 'jenis_kelamin' => 'jantan', 'berat_kg' => 28]);
+    $owner->pets()->create(['name' => 'Luna', 'species' => 'Kucing', 'gender' => 'Betina', 'breed' => 'Persia', 'weight_kg' => 3, 'hotel_size' => 'Kucing']);
+    User::factory()->create()->pets()->create(['name' => 'Bruno', 'species' => 'Anjing', 'gender' => 'Jantan', 'breed' => 'Golden Retriever', 'weight_kg' => 28, 'hotel_size' => 'Large (> 10 kg)']);
 
     $this->get(route('grooming.create'))
         ->assertOk()
@@ -206,7 +206,8 @@ test('page lists active grooming packages and only the signed in user pets', fun
         ->assertSee('Mandi Sehat Kucing')
         ->assertSee('Rp 60.000')
         ->assertDontSee('Paket Lama')
-        ->assertDontSee('Pet Hotel')
+        ->assertDontSee('Penitipan Hotel')
         ->assertSee('Luna')
+        ->assertSee('Kucing · 3 kg')
         ->assertDontSee('Bruno');
 });

@@ -249,7 +249,7 @@ test('edit query parameter shows an inline edit form only for an existing closur
 });
 
 test('schedule page lists active reservations affected by a closure', function () {
-    $service = Service::create(['kategori' => Service::GROOMING, 'nama_paket' => 'Mandi', 'harga' => 60000]);
+    $service = Service::create(['name' => 'Mandi', 'category' => 'grooming', 'price' => 60000]);
     $tomorrow = today()->addDay();
 
     $reservation = fn (string $petName, string $status) => Reservation::create([

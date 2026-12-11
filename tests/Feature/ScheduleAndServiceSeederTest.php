@@ -25,7 +25,7 @@ test('service seeder can be rerun without duplicating packages', function () {
     $this->seed(ServiceSeeder::class);
     $this->seed(ServiceSeeder::class);
 
-    expect(Service::query()->kategori(Service::GROOMING)->count())->toBe(4)
-        ->and(Service::query()->kategori(Service::PET_HOTEL)->count())->toBe(1)
-        ->and(Service::query()->where('kategori', Service::PET_HOTEL)->first()->harga_large)->toBe(80000);
+    expect(Service::query()->where('category', 'grooming')->count())->toBe(2)
+        ->and(Service::query()->where('category', 'pet-hotel')->count())->toBe(1)
+        ->and(Service::query()->where('category', 'pet-hotel')->first()->price_dog_large)->toBe(80000);
 });

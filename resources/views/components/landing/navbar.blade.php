@@ -1,3 +1,9 @@
+@php
+    $reservasiUrl = auth()->check()
+        ? (auth()->user()->role === 'admin' ? route('admin.galeri.index') : route('dashboard'))
+        : route('login');
+@endphp
+
 <header data-scroll-spy-header class="sticky top-0 z-40 bg-bg-page/95 py-4 backdrop-blur-sm">
     <div class="mx-auto grid max-w-[1272px] grid-cols-[1fr_auto] items-center md:grid-cols-[1fr_auto_1fr]">
         <a href="#top" class="flex items-center gap-2.5 justify-self-start" aria-label="Hugo Petshop home">
@@ -29,7 +35,7 @@
         </nav>
 
         <div class="hidden justify-self-end md:block">
-            <x-button-tab href="#reservasi" class="drop-shadow-cta">Reservasi</x-button-tab>
+            <x-button-tab href="{{ $reservasiUrl }}" class="drop-shadow-cta">Reservasi</x-button-tab>
         </div>
 
         <details class="relative justify-self-end md:hidden">
@@ -57,7 +63,7 @@
                     </a>
                 </nav>
                 <div class="mt-4 border-t border-border-default pt-4">
-                    <x-button-tab href="#reservasi" class="drop-shadow-cta">Reservasi</x-button-tab>
+                    <x-button-tab href="{{ $reservasiUrl }}" class="drop-shadow-cta">Reservasi</x-button-tab>
                 </div>
             </div>
         </details>

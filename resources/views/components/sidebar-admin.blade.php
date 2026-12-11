@@ -13,14 +13,14 @@
                 ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => '4', 'href' => '#'],
                 ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg', 'href' => '#'],
                 ['label' => 'Health Report', 'icon' => 'clipboard-text.svg', 'href' => '#'],
-                ['label' => 'Pelanggan', 'icon' => 'user.svg', 'href' => '#'],
+                ['label' => 'Pelanggan', 'icon' => 'user.svg', 'href' => route('admin.pelanggan.index')],
             ],
         ],
         [
             'label' => 'KONTEN',
             'items' => [
                 ['label' => 'Galeri Fasilitas', 'icon' => 'image-square.svg', 'href' => route('admin.galeri.index')],
-                ['label' => 'Paket & Harga', 'icon' => 'tag.svg', 'href' => '#'],
+                ['label' => 'Paket & Harga', 'icon' => 'tag.svg', 'href' => route('admin.paket.index')],
             ],
         ],
         [

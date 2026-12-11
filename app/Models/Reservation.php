@@ -144,14 +144,14 @@ class Reservation extends Model
     }
 
     /**
-     * Filter reservasi berdasarkan kategori layanannya (grooming / pet_hotel).
+     * Filter reservasi berdasarkan kategori layanannya (kolom services.category: grooming / pet-hotel).
      *
      * @param  Builder<Reservation>  $query
      * @return Builder<Reservation>
      */
-    public function scopeKategori(Builder $query, string $kategori): Builder
+    public function scopeKategori(Builder $query, string $category): Builder
     {
-        return $query->whereHas('service', fn (Builder $service) => $service->where('kategori', $kategori));
+        return $query->whereHas('service', fn (Builder $service) => $service->where('category', $category));
     }
 
     /**

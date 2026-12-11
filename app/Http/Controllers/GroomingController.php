@@ -29,8 +29,9 @@ class GroomingController extends Controller
         $availability = $setting->groomingAvailability($selectedDate);
 
         $services = Service::query()
-            ->aktif()
-            ->kategori(Service::GROOMING)
+            ->where('category', 'grooming')
+            ->where('is_active', true)
+            ->orderBy('id')
             ->get();
 
         $pets = auth()->user()?->pets ?? collect();

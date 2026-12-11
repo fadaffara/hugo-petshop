@@ -246,7 +246,7 @@ class JadwalController extends Controller
         }
 
         $reservations = Reservation::query()
-            ->with('service:id,kategori')
+            ->with('service:id,category')
             ->whereIn('status', [Reservation::MENUNGGU_PEMBAYARAN, Reservation::MENUNGGU_VERIFIKASI, Reservation::DISETUJUI])
             ->whereDate('tanggal', '>=', $closures->min('tanggal'))
             ->whereDate('tanggal', '<=', $closures->max('tanggal'))
@@ -258,13 +258,24 @@ class JadwalController extends Controller
         foreach ($closures as $closure) {
             $affected[$closure->id] = $reservations
                 ->filter(fn (Reservation $reservation) => $reservation->tanggal->isSameDay($closure->tanggal)
-                    && in_array($closure->layanan, [$reservation->service->kategori, 'both'], true)
+                    && in_array($closure->layanan, [$this->closureServiceFor($reservation), 'both'], true)
                     && ($closure->jam === null || substr((string) $reservation->jam, 0, 5) === substr($closure->jam, 0, 5))
                     && ($closure->jenis_hewan === null || $reservation->jenis_hewan === $closure->jenis_hewan))
                 ->values();
         }
 
         return $affected;
+    }
+
+    /**
+     * services.category memakai "pet-hotel", sedangkan schedule_closures.layanan memakai "pet_hotel".
+     */
+    private function closureServiceFor(Reservation $reservation): ?string
+    {
+        return match ($reservation->service?->category) {
+            'pet-hotel' => 'pet_hotel',
+            default => $reservation->service?->category,
+        };
     }
 
     /**

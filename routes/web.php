@@ -2,10 +2,18 @@
 
 use App\Http\Controllers\Admin\GaleriController;
 use App\Http\Controllers\Admin\JadwalController;
+use App\Http\Controllers\Admin\PaketController;
+use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\PengaturanController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\GroomingController;
+use App\Http\Controllers\PetController;
 use App\Models\Gallery;
+use App\Models\Pet;
+use App\Models\Service;
 use App\Models\Setting;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
@@ -18,14 +26,75 @@ Route::get('/', function () {
             ->get()
         : null;
 
+    $services = Schema::hasTable('services')
+        ? Service::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get()
+        : collect();
+
     $setting = Schema::hasTable('settings')
         ? Setting::current()
         : null;
 
     return view('welcome', [
         'galleries' => $galleries,
+        'services' => $services,
         'setting' => $setting,
     ]);
+});
+
+// Modul Paket & Harga (Yusuf)
+Route::get('/admin/paket', [PaketController::class, 'index'])
+    ->name('admin.paket.index');
+Route::get('/admin/paket/create', [PaketController::class, 'create'])
+    ->name('admin.paket.create');
+Route::post('/admin/paket', [PaketController::class, 'store'])
+    ->name('admin.paket.store');
+Route::get('/admin/paket/{paket}/edit', [PaketController::class, 'edit'])
+    ->name('admin.paket.edit');
+Route::put('/admin/paket/{paket}', [PaketController::class, 'update'])
+    ->name('admin.paket.update');
+Route::patch('/admin/paket/{paket}/toggle', [PaketController::class, 'toggle'])
+    ->name('admin.paket.toggle');
+Route::delete('/admin/paket/{paket}', [PaketController::class, 'destroy'])
+    ->name('admin.paket.destroy');
+
+// Modul Data Pelanggan Admin (Yusuf)
+Route::get('/admin/pelanggan', [PelangganController::class, 'index'])
+    ->name('admin.pelanggan.index');
+
+// Modul Akun, Anabul & Paket (Yusuf)
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [LoginController::class, 'login']);
+
+    Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register']);
+});
+
+Route::post('/logout', [LoginController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+Route::middleware(['auth', 'role:user'])->group(function () {
+    Route::get('/dashboard', function () {
+        $petsQuery = Pet::query();
+        if (Schema::hasColumn('pets', 'user_id')) {
+            $petsQuery->where('user_id', Auth::id());
+        }
+
+        return view('user.dashboard', [
+            'pets' => $petsQuery->latest()->get(),
+        ]);
+    })->name('dashboard');
+
+    Route::get('/anabul', [PetController::class, 'index'])->name('anabul.index');
+    Route::get('/anabul/create', [PetController::class, 'create'])->name('anabul.create');
+    Route::post('/anabul', [PetController::class, 'store'])->name('anabul.store');
+    Route::get('/anabul/{pet}/edit', [PetController::class, 'edit'])->name('anabul.edit');
+    Route::put('/anabul/{pet}', [PetController::class, 'update'])->name('anabul.update');
+    Route::delete('/anabul/{pet}', [PetController::class, 'destroy'])->name('anabul.destroy');
 });
 
 Route::prefix('admin/galeri')->name('admin.galeri.')->group(function () {

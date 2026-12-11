@@ -2,46 +2,39 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/**
- * Anabul milik pelanggan.
- */
 class Pet extends Model
 {
-    public const VAKSIN = [
-        'sudah_vaksin' => 'Sudah vaksin',
-        'belum_vaksin' => 'Belum vaksin',
-        'tidak_tahu' => 'Tidak tahu',
-    ];
+    use HasFactory;
 
     protected $fillable = [
-        'nama_hewan',
-        'jenis_hewan',
-        'jenis_kelamin',
-        'ras',
-        'umur',
-        'berat_kg',
-        'status_vaksin',
-        'catatan',
-        'foto_path',
+        'user_id',
+        'name',
+        'species',
+        'gender',
+        'breed',
+        'age',
+        'age_months',
+        'weight_kg',
+        'hotel_size',
+        'photo_path',
+        'notes',
     ];
 
-    /**
-     * @return array<string, string>
-     */
+    protected $appends = ['age', 'weight'];
+
     protected function casts(): array
     {
         return [
-            'berat_kg' => 'float',
+            'age_years' => 'integer',
+            'weight_kg' => 'decimal:2',
         ];
     }
 
-    /**
-     * @return BelongsTo<User, $this>
-     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -55,8 +48,32 @@ class Pet extends Model
         return $this->hasMany(Reservation::class);
     }
 
-    public function labelVaksin(): string
+    public function getAgeAttribute(): string
     {
-        return self::VAKSIN[$this->status_vaksin] ?? '-';
+        return $this->age_years.' tahun';
+    }
+
+    public function getWeightAttribute(): string
+    {
+        $formatted = rtrim(rtrim(number_format((float) $this->weight_kg, 2, ',', '.'), '0'), ',');
+
+        return $formatted.' kg';
+    }
+
+    public static function resolveHotelSize(string $species, float $weight): string
+    {
+        if (strtolower(trim($species)) === 'kucing') {
+            return 'Kucing';
+        }
+
+        if ($weight < 4) {
+            return 'Small (< 4 kg)';
+        }
+
+        if ($weight <= 10) {
+            return 'Medium (4–10 kg)';
+        }
+
+        return 'Large (> 10 kg)';
     }
 }

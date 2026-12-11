@@ -1,8 +1,14 @@
 <?php
 
+use App\Http\Controllers\Admin\PaketController;
+use App\Http\Controllers\PetController;
+use Illuminate\Support\Facades\Route;
+
+Route::apiResource('pets', PetController::class);
+Route::apiResource('paket', PaketController::class);
+Route::apiResource('services', PaketController::class)->parameters(['services' => 'paket']);
 use App\Http\Controllers\Admin\GaleriController;
 use App\Http\Controllers\Admin\PengaturanController;
-use Illuminate\Support\Facades\Route;
 
 Route::prefix('galeri')->group(function () {
     Route::get('/', [GaleriController::class, 'index']);

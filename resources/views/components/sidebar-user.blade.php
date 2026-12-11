@@ -1,20 +1,37 @@
 @props([
     'activeItem' => 'Beranda',
-    'name' => 'Rina Ipsum',
+    'name' => null,
     'subtitle' => 'Keluar',
     'avatar' => 'images/design-system/avatar.png',
 ])
 
 @php
+    $displayName = $name ?? auth()->user()?->name ?? 'Pelanggan';
     $items = [
-        ['label' => 'Beranda', 'icon' => 'house.svg'],
-        ['label' => 'Anabul Saya', 'icon' => 'paw-print.svg'],
-        ['label' => 'Buat Reservasi', 'icon' => 'calendar-plus.svg'],
-        ['label' => 'Riwayat', 'icon' => 'clock.svg'],
+        [
+            'label' => 'Beranda',
+            'icon' => 'house.svg',
+            'href' => \Illuminate\Support\Facades\Route::has('dashboard') ? route('dashboard') : '#',
+        ],
+        [
+            'label' => 'Anabul Saya',
+            'icon' => 'paw-print.svg',
+            'href' => route('anabul.index'),
+        ],
+        [
+            'label' => 'Buat Reservasi',
+            'icon' => 'calendar-plus.svg',
+            'href' => '#',
+        ],
+        [
+            'label' => 'Riwayat',
+            'icon' => 'clock.svg',
+            'href' => '#',
+        ],
     ];
 @endphp
 
-<aside {{ $attributes->class(['flex h-screen min-h-[900px] w-60 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-surface px-4 py-5']) }}>
+<aside {{ $attributes->class(['sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-surface px-4 py-5']) }}>
     <div class="flex shrink-0 items-center gap-3 overflow-hidden px-2 pb-5 pt-1">
         <span class="relative size-9 shrink-0 overflow-hidden rounded-pill bg-action-primary">
             <img
@@ -32,6 +49,7 @@
     @foreach ($items as $item)
         <x-sidebar-item
             :label="$item['label']"
+            :href="$item['href']"
             :state="$activeItem === $item['label'] ? 'active' : 'default'"
         >
             <x-slot:icon>
@@ -42,9 +60,19 @@
 
     <div class="mt-auto flex w-full items-center gap-3 overflow-hidden rounded-md border border-border-default p-3">
         <img src="{{ asset($avatar) }}" alt="" class="size-8 shrink-0 rounded-full">
-        <span class="flex min-w-0 flex-col overflow-hidden whitespace-nowrap">
-            <span class="text-dashboard-body-strong font-semibold leading-[1.5] text-text-primary">{{ $name }}</span>
-            <span class="text-dashboard-label font-medium leading-[1.4] text-text-tertiary">{{ $subtitle }}</span>
-        </span>
+        <div class="flex min-w-0 flex-col overflow-hidden whitespace-nowrap">
+            <span class="truncate text-dashboard-body-strong font-semibold leading-[1.5] text-text-primary">
+                {{ $displayName }}
+            </span>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button
+                    type="submit"
+                    class="cursor-pointer text-left text-dashboard-label font-medium leading-[1.4] text-text-tertiary transition hover:text-text-primary"
+                >
+                    {{ $subtitle }}
+                </button>
+            </form>
+        </div>
     </div>
 </aside>

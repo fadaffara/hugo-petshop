@@ -1,45 +1,138 @@
-@php
-    $groomingPrices = [
-        ['name' => 'Cukur bulu (belum mandi)', 'detail' => null, 'amount' => '75.000'],
-        ['name' => 'Lorem ipsum dolor', 'detail' => 'Lorem ipsum sit amet', 'amount' => 'XX.XXX'],
-        ['name' => 'Lorem ipsum dolor', 'detail' => 'Lorem ipsum sit amet', 'amount' => 'XX.XXX'],
-        ['name' => 'Lorem ipsum dolor', 'detail' => 'Lorem ipsum sit amet', 'amount' => 'XX.XXX'],
-    ];
+@props(['services' => null])
 
-    $groomingIncluded = [
-        'Lorem ipsum dolor sit amet',
-        'Consectetur adipiscing elit',
-        'Sed do eiusmod tempor',
-        'Ut labore et dolore magna',
-    ];
+@php
+    $activeServices = $services !== null
+        ? collect($services)->where('is_active', true)->values()
+        : (\Illuminate\Support\Facades\Schema::hasTable('services')
+            ? \App\Models\Service::query()->where('is_active', true)->orderBy('id')->get()
+            : collect());
+
+    $groomingServices = $activeServices->where('category', 'grooming')->values();
+    $hotelServices = $activeServices->where('category', 'pet-hotel')->values();
+
+    $groomingMinPrice = $groomingServices->min('price') ?? 0;
+    $groomingMinDp = $groomingServices->min('dp_amount') ?? 0;
+
+    $groomingTargets = $groomingServices
+        ->pluck('target_pet')
+        ->filter()
+        ->map(fn ($pet) => ucfirst(strtolower(trim($pet))))
+        ->unique()
+        ->values();
+
+    $groomingIncluded = $groomingServices
+        ->pluck('features')
+        ->flatten()
+        ->filter()
+        ->unique()
+        ->values();
+
+    if ($groomingIncluded->isEmpty()) {
+        $groomingIncluded = collect([
+            'Mandi & keringkan',
+            'Potong kuku',
+            'Bersihkan telinga',
+            'Sisir bulu & parfum',
+        ]);
+    }
 
     $groomingNotes = [
-        'Lorem ipsum dolor sit amet consectetur',
-        'Adipiscing elit sed do eiusmod',
+        'Kondisi anabul diperiksa (skrining) terlebih dahulu sebelum sesi grooming dimulai.',
+        'Jika ditemukan kutu, jamur, atau kondisi khusus, tim akan menginformasikan penanganan sebelum tindakan.',
     ];
 
-    $hotelPrices = [
-        ['group' => 'Anjing'],
-        ['name' => 'Small', 'detail' => 'di bawah 4 kg', 'amount' => '40.000'],
-        ['name' => 'Medium', 'detail' => '4 – 10 kg', 'amount' => '60.000'],
-        ['name' => 'Large', 'detail' => 'di atas 10 kg', 'amount' => '80.000'],
-        ['group' => 'Kucing'],
-        ['name' => 'Semua ukuran', 'detail' => null, 'amount' => '45.000'],
-    ];
+    $primaryHotel = $hotelServices->first();
+    $hotelMinPrice = 0;
+    if ($primaryHotel) {
+        $rates = array_filter([
+            $primaryHotel->price_cat,
+            $primaryHotel->price_dog_small,
+            $primaryHotel->price_dog_medium,
+            $primaryHotel->price_dog_large,
+            $primaryHotel->price,
+        ], fn ($v) => $v !== null && (int) $v > 0);
+        $hotelMinPrice = ! empty($rates) ? min($rates) : 0;
+    }
 
-    $hotelIncluded = [
-        'Tempat makan & minum',
-        'Air minum',
-        'Update video 1× sehari',
-        'Waktu bermain di luar kandang pagi & sore',
-        'Pasir kucing',
-    ];
+    $hotelPrices = [];
+    if ($primaryHotel) {
+        $dogItems = [];
+        if ((int) $primaryHotel->price_dog_small > 0) {
+            $dogItems[] = [
+                'name' => 'Small',
+                'detail' => 'di bawah 4 kg',
+                'amount' => number_format((int) $primaryHotel->price_dog_small, 0, ',', '.'),
+            ];
+        }
+        if ((int) $primaryHotel->price_dog_medium > 0) {
+            $dogItems[] = [
+                'name' => 'Medium',
+                'detail' => '4 – 10 kg',
+                'amount' => number_format((int) $primaryHotel->price_dog_medium, 0, ',', '.'),
+            ];
+        }
+        if ((int) $primaryHotel->price_dog_large > 0) {
+            $dogItems[] = [
+                'name' => 'Large',
+                'detail' => 'di atas 10 kg',
+                'amount' => number_format((int) $primaryHotel->price_dog_large, 0, ',', '.'),
+            ];
+        }
+        if (! empty($dogItems)) {
+            $hotelPrices[] = ['group' => 'Anjing'];
+            foreach ($dogItems as $di) {
+                $hotelPrices[] = $di;
+            }
+        }
+
+        if ((int) $primaryHotel->price_cat > 0) {
+            $hotelPrices[] = ['group' => 'Kucing'];
+            $hotelPrices[] = [
+                'name' => 'Semua ukuran',
+                'detail' => null,
+                'amount' => number_format((int) $primaryHotel->price_cat, 0, ',', '.'),
+            ];
+        }
+
+        if (empty($hotelPrices) && (int) $primaryHotel->price > 0) {
+            $hotelPrices[] = [
+                'name' => $primaryHotel->name,
+                'detail' => $primaryHotel->duration_note ?: 'per hari',
+                'amount' => number_format((int) $primaryHotel->price, 0, ',', '.'),
+            ];
+        }
+
+        foreach ($hotelServices->slice(1) as $extraHotel) {
+            $hotelPrices[] = ['group' => $extraHotel->name];
+            $hotelPrices[] = [
+                'name' => $extraHotel->target_pet ? ucfirst($extraHotel->target_pet) : 'Tarif Harian',
+                'detail' => $extraHotel->duration_note ?: 'per hari',
+                'amount' => number_format((int) $extraHotel->price, 0, ',', '.'),
+            ];
+        }
+    }
+
+    $hotelIncluded = ($primaryHotel && ! empty($primaryHotel->features))
+        ? collect($primaryHotel->features)
+        : collect([
+            'Tempat makan & minum',
+            'Air minum',
+            'Update video 1× sehari',
+            'Waktu bermain di luar kandang pagi & sore',
+            'Pasir kucing',
+        ]);
 
     $hotelRequirements = [
         'Sudah divaksin dalam 1 tahun terakhir',
         'Tidak ada kutu atau caplak. Kalau ada, wajib bersedia diberi obat kutu.',
         'Dalam kondisi sehat',
     ];
+
+    $reservasiUrl = auth()->check()
+        ? (auth()->user()->role === 'admin' ? route('admin.paket.index') : route('dashboard'))
+        : route('login');
+
+    $sectionNumber = 1;
 @endphp
 
 <section
@@ -62,299 +155,321 @@
     </header>
 
     <div class="w-full divide-y divide-border-strong border-y border-border-strong">
-        <article data-service-accordion class="w-full py-6 md:py-8">
-            <div class="mt-5 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.15fr)_auto] md:items-center md:gap-8">
-                <div class="flex items-baseline gap-2">
-                    <span class="text-desktop-body-m text-text-primary">01</span>
-                    <h3 id="service-grooming-title" class="font-display text-mobile-h1 font-extrabold leading-[1.05] tracking-tight text-text-primary md:text-desktop-h1">
-                        Grooming
-                    </h3>
-                </div>
-
-                <div class="flex flex-col gap-4">
-                    <p class="text-mobile-body-m leading-[1.6] text-text-secondary md:text-desktop-body-l">
-                        Mandi, bersih-bersih, dan rapi lagi, ditangani pelan-pelan supaya anabul tetap nyaman.
-                    </p>
-                    <div class="flex flex-wrap gap-2">
-                        <x-button variant="ghost" size="sm">Anjing</x-button>
-                        <x-button variant="ghost" size="sm">Kucing</x-button>
-                        <x-button variant="ghost" size="sm">Skrining sebelum grooming</x-button>
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-4 md:justify-end md:gap-6">
-                    <div class="flex flex-col items-end text-right">
-                        <span class="text-mobile-body-m text-text-secondary md:text-desktop-body-m">Mulai dari</span>
-                        <span class="font-display text-mobile-h2 font-bold leading-[1.1] tracking-tight text-text-primary md:text-desktop-h2">
-                            75.000
-                        </span>
-                    </div>
-                    <x-button
-                        variant="secondary"
-                        aria-label="Buka detail Grooming"
-                        aria-expanded="false"
-                        aria-controls="service-grooming-panel"
-                        data-service-toggle
-                        data-service-name="Grooming"
-                        class="!size-[62px] !gap-0 !rounded-full !p-0"
-                    >
-                        <x-slot:icon>
-                            <img
-                                src="{{ asset('images/landing/services-plus.svg') }}"
-                                alt=""
-                                width="62"
-                                height="62"
-                                data-service-icon-open
-                            >
-                            <img
-                                src="{{ asset('images/landing/services-minus.svg') }}"
-                                alt=""
-                                width="62"
-                                height="62"
-                                data-service-icon-close
-                                hidden
-                            >
-                        </x-slot:icon>
-                    </x-button>
-                </div>
+        @if ($groomingServices->isEmpty() && $hotelServices->isEmpty())
+            <div class="py-10 text-center">
+                <p class="text-mobile-body-l font-medium text-text-secondary md:text-desktop-body-l">
+                    Saat ini belum ada paket layanan yang aktif.
+                </p>
             </div>
+        @endif
 
-            <div
-                id="service-grooming-panel"
-                data-service-panel
-                aria-labelledby="service-grooming-title"
-                role="region"
-                class="mt-6 rounded-lg bg-bg-surface p-5 sm:p-8"
-                hidden
-            >
-                <div class="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-12">
+        @if ($groomingServices->isNotEmpty())
+            <article data-service-accordion class="w-full py-6 md:py-8">
+                <div class="mt-5 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.15fr)_auto] md:items-center md:gap-8">
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-desktop-body-m text-text-primary">{{ str_pad((string) $sectionNumber++, 2, '0', STR_PAD_LEFT) }}</span>
+                        <h3 id="service-grooming-title" class="font-display text-mobile-h1 font-extrabold leading-[1.05] tracking-tight text-text-primary md:text-desktop-h1">
+                            Grooming
+                        </h3>
+                    </div>
+
                     <div class="flex flex-col gap-4">
-                        <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
-                            DAFTAR HARGA
-                        </h4>
-                        @foreach ($groomingPrices as $price)
-                            <div class="flex items-center justify-between gap-4 border-b border-border-default py-3">
-                                <div class="flex min-w-0 flex-col gap-1">
-                                    <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
-                                        {{ $price['name'] }}
-                                    </p>
-                                    @if ($price['detail'])
-                                        <p class="text-ui-caption font-medium text-text-tertiary">
-                                            {{ $price['detail'] }}
-                                        </p>
-                                    @endif
-                                </div>
-                                <p class="shrink-0 font-display text-desktop-h3 font-bold leading-[1.2] tracking-tight text-text-primary">
-                                    {{ $price['amount'] }}
-                                </p>
-                            </div>
-                        @endforeach
-                        <p class="text-ui-caption font-medium text-text-tertiary">
-                            Harga sama untuk semua ukuran.
+                        <p class="text-mobile-body-m leading-[1.6] text-text-secondary md:text-desktop-body-l">
+                            Mandi, bersih-bersih, dan rapi lagi, ditangani pelan-pelan supaya anabul tetap nyaman.
                         </p>
+                        <div class="flex flex-wrap gap-2">
+                            @forelse ($groomingTargets as $target)
+                                <x-button variant="ghost" size="sm">{{ $target }}</x-button>
+                            @empty
+                                <x-button variant="ghost" size="sm">Anjing</x-button>
+                                <x-button variant="ghost" size="sm">Kucing</x-button>
+                            @endforelse
+                            <x-button variant="ghost" size="sm">Skrining sebelum grooming</x-button>
+                        </div>
                     </div>
 
-                    <div class="flex flex-col gap-4">
-                        <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
-                            SUDAH TERMASUK
-                        </h4>
-                        @foreach ($groomingIncluded as $item)
-                            <div class="flex items-start gap-3">
+                    <div class="flex items-center justify-between gap-4 md:justify-end md:gap-6">
+                        <div class="flex flex-col items-end text-right">
+                            <span class="text-mobile-body-m text-text-secondary md:text-desktop-body-m">Mulai dari</span>
+                            <span class="font-display text-mobile-h2 font-bold leading-[1.1] tracking-tight text-text-primary md:text-desktop-h2">
+                                {{ number_format($groomingMinPrice, 0, ',', '.') }}
+                            </span>
+                        </div>
+                        <x-button
+                            variant="secondary"
+                            aria-label="Buka detail Grooming"
+                            aria-expanded="false"
+                            aria-controls="service-grooming-panel"
+                            data-service-toggle
+                            data-service-name="Grooming"
+                            class="!size-[62px] !gap-0 !rounded-full !p-0"
+                        >
+                            <x-slot:icon>
                                 <img
-                                    src="{{ asset('images/landing/services-check.svg') }}"
+                                    src="{{ asset('images/landing/services-plus.svg') }}"
                                     alt=""
-                                    width="20"
-                                    height="20"
-                                    class="shrink-0"
+                                    width="62"
+                                    height="62"
+                                    data-service-icon-open
                                 >
-                                <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
-                                    {{ $item }}
-                                </p>
-                            </div>
-                        @endforeach
-                    </div>
-
-                    <div class="flex flex-col gap-4">
-                        <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
-                            CATATAN
-                        </h4>
-                        @foreach ($groomingNotes as $item)
-                            <div class="flex items-start gap-3">
                                 <img
-                                    src="{{ asset('images/landing/services-info.svg') }}"
+                                    src="{{ asset('images/landing/services-minus.svg') }}"
                                     alt=""
-                                    width="20"
-                                    height="20"
-                                    class="shrink-0"
+                                    width="62"
+                                    height="62"
+                                    data-service-icon-close
+                                    hidden
                                 >
-                                <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
-                                    {{ $item }}
-                                </p>
-                            </div>
-                        @endforeach
+                            </x-slot:icon>
+                        </x-button>
                     </div>
                 </div>
 
-                <div class="mt-8 flex flex-col gap-4 border-t border-border-default pt-6 lg:flex-row lg:items-center">
-                    <p class="flex-1 text-mobile-body-m leading-[1.6] text-text-secondary md:text-desktop-body-m">
-                        DP Rp xx.xxx untuk mengunci jadwal. Sisanya dibayar di tempat.
-                    </p>
-                    <div class="flex flex-wrap gap-3 lg:justify-end">
-                        <x-button variant="secondary" size="md">Lihat jadwal kosong</x-button>
-                        <x-button variant="primary" size="md">Reservasi grooming</x-button>
-                    </div>
-                </div>
-            </div>
-        </article>
-
-        <article data-service-accordion class="w-full py-6 md:py-8">
-            <div class="mt-5 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.15fr)_auto] md:items-center md:gap-8">
-                <div class="flex items-baseline gap-2">
-                    <span class="text-desktop-body-m text-text-primary">02</span>
-                    <h3 id="service-hotel-title" class="font-display text-mobile-h1 font-extrabold leading-[1.05] tracking-tight text-text-primary md:text-desktop-h1">
-                        Pet Hotel
-                    </h3>
-                </div>
-
-                <div class="flex flex-col gap-4">
-                    <p class="text-mobile-body-m leading-[1.6] text-text-secondary md:text-desktop-body-l">
-                        Titip anabul saat kamu bepergian. Ada waktu main pagi &amp; sore.
-                    </p>
-                    <div class="flex flex-wrap gap-2">
-                        <x-button variant="ghost" size="sm">Anjing</x-button>
-                        <x-button variant="ghost" size="sm">Kucing</x-button>
-                        <x-button variant="ghost" size="sm">Harian</x-button>
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-4 md:justify-end md:gap-6">
-                    <div class="flex flex-col items-end text-right">
-                        <span class="text-mobile-body-m text-text-secondary md:text-desktop-body-m">Mulai dari</span>
-                        <span class="flex items-baseline font-display text-mobile-h2 font-bold leading-[1.1] tracking-tight text-text-primary md:text-desktop-h2">
-                            40.000/
-                            <span class="font-sans text-ui-label font-regular tracking-normal">hari</span>
-                        </span>
-                    </div>
-                    <x-button
-                        variant="secondary"
-                        aria-label="Buka detail Pet Hotel"
-                        aria-expanded="false"
-                        aria-controls="service-hotel-panel"
-                        data-service-toggle
-                        data-service-name="Pet Hotel"
-                        class="!size-[62px] !gap-0 !rounded-full !p-0"
-                    >
-                        <x-slot:icon>
-                            <img
-                                src="{{ asset('images/landing/services-plus.svg') }}"
-                                alt=""
-                                width="62"
-                                height="62"
-                                data-service-icon-open
-                            >
-                            <img
-                                src="{{ asset('images/landing/services-minus.svg') }}"
-                                alt=""
-                                width="62"
-                                height="62"
-                                data-service-icon-close
-                                hidden
-                            >
-                        </x-slot:icon>
-                    </x-button>
-                </div>
-            </div>
-
-            <div
-                id="service-hotel-panel"
-                data-service-panel
-                aria-labelledby="service-hotel-title"
-                role="region"
-                class="mt-6 rounded-lg bg-bg-surface p-5 sm:p-8"
-                hidden
-            >
-                <div class="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-12">
-                    <div class="flex flex-col gap-4">
-                        <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
-                            HARGA PER HARI
-                        </h4>
-                        @foreach ($hotelPrices as $price)
-                            @if (isset($price['group']))
-                                <p class="text-mobile-body-m leading-[1.6] text-text-tertiary md:text-desktop-body-m">
-                                    {{ $price['group'] }}
-                                </p>
-                            @else
+                <div
+                    id="service-grooming-panel"
+                    data-service-panel
+                    aria-labelledby="service-grooming-title"
+                    role="region"
+                    class="mt-6 rounded-lg bg-bg-surface p-5 sm:p-8"
+                    hidden
+                >
+                    <div class="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-12">
+                        <div class="flex flex-col gap-4">
+                            <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
+                                DAFTAR HARGA
+                            </h4>
+                            @foreach ($groomingServices as $serviceItem)
+                                @php
+                                    $itemDetail = collect([
+                                        $serviceItem->target_pet ? ucfirst($serviceItem->target_pet) : null,
+                                        $serviceItem->duration_note,
+                                    ])->filter()->implode(' · ');
+                                @endphp
                                 <div class="flex items-center justify-between gap-4 border-b border-border-default py-3">
                                     <div class="flex min-w-0 flex-col gap-1">
                                         <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
-                                            {{ $price['name'] }}
+                                            {{ $serviceItem->name }}
                                         </p>
-                                        @if ($price['detail'])
+                                        @if ($itemDetail !== '')
                                             <p class="text-ui-caption font-medium text-text-tertiary">
-                                                {{ $price['detail'] }}
+                                                {{ $itemDetail }}
                                             </p>
                                         @endif
                                     </div>
                                     <p class="shrink-0 font-display text-desktop-h3 font-bold leading-[1.2] tracking-tight text-text-primary">
-                                        {{ $price['amount'] }}
+                                        {{ number_format((int) $serviceItem->price, 0, ',', '.') }}
                                     </p>
                                 </div>
-                            @endif
-                        @endforeach
+                            @endforeach
+                            <p class="text-ui-caption font-medium text-text-tertiary">
+                                Harga sama untuk semua ukuran.
+                            </p>
+                        </div>
+
+                        <div class="flex flex-col gap-4">
+                            <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
+                                SUDAH TERMASUK
+                            </h4>
+                            @foreach ($groomingIncluded as $item)
+                                <div class="flex items-start gap-3">
+                                    <img
+                                        src="{{ asset('images/landing/services-check.svg') }}"
+                                        alt=""
+                                        width="20"
+                                        height="20"
+                                        class="shrink-0"
+                                    >
+                                    <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
+                                        {{ $item }}
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="flex flex-col gap-4">
+                            <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
+                                CATATAN
+                            </h4>
+                            @foreach ($groomingNotes as $item)
+                                <div class="flex items-start gap-3">
+                                    <img
+                                        src="{{ asset('images/landing/services-info.svg') }}"
+                                        alt=""
+                                        width="20"
+                                        height="20"
+                                        class="shrink-0"
+                                    >
+                                    <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
+                                        {{ $item }}
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="mt-8 flex flex-col gap-4 border-t border-border-default pt-6 lg:flex-row lg:items-center">
+                        <p class="flex-1 text-mobile-body-m leading-[1.6] text-text-secondary md:text-desktop-body-m">
+                            DP Rp {{ number_format((int) $groomingMinDp, 0, ',', '.') }} untuk mengunci jadwal. Sisanya dibayar di tempat.
+                        </p>
+                        <div class="flex flex-wrap gap-3 lg:justify-end">
+                            <x-button href="{{ $reservasiUrl }}" variant="secondary" size="md">Lihat jadwal kosong</x-button>
+                            <x-button href="{{ $reservasiUrl }}" variant="primary" size="md">Reservasi grooming</x-button>
+                        </div>
+                    </div>
+                </div>
+            </article>
+        @endif
+
+        @if ($hotelServices->isNotEmpty())
+            <article data-service-accordion class="w-full py-6 md:py-8">
+                <div class="mt-5 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.15fr)_auto] md:items-center md:gap-8">
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-desktop-body-m text-text-primary">{{ str_pad((string) $sectionNumber++, 2, '0', STR_PAD_LEFT) }}</span>
+                        <h3 id="service-hotel-title" class="font-display text-mobile-h1 font-extrabold leading-[1.05] tracking-tight text-text-primary md:text-desktop-h1">
+                            {{ $primaryHotel->name }}
+                        </h3>
                     </div>
 
                     <div class="flex flex-col gap-4">
-                        <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
-                            SUDAH TERMASUK
-                        </h4>
-                        @foreach ($hotelIncluded as $item)
-                            <div class="flex items-start gap-3">
-                                <img
-                                    src="{{ asset('images/landing/services-check.svg') }}"
-                                    alt=""
-                                    width="20"
-                                    height="20"
-                                    class="shrink-0"
-                                >
-                                <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
-                                    {{ $item }}
-                                </p>
-                            </div>
-                        @endforeach
+                        <p class="text-mobile-body-m leading-[1.6] text-text-secondary md:text-desktop-body-l">
+                            Titip anabul saat kamu bepergian. Ada waktu main pagi &amp; sore.
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                            <x-button variant="ghost" size="sm">Anjing</x-button>
+                            <x-button variant="ghost" size="sm">Kucing</x-button>
+                            <x-button variant="ghost" size="sm">Harian</x-button>
+                        </div>
                     </div>
 
-                    <div class="flex flex-col gap-4">
-                        <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
-                            SYARAT PENITIPAN
-                        </h4>
-                        @foreach ($hotelRequirements as $item)
-                            <div class="flex items-start gap-3">
+                    <div class="flex items-center justify-between gap-4 md:justify-end md:gap-6">
+                        <div class="flex flex-col items-end text-right">
+                            <span class="text-mobile-body-m text-text-secondary md:text-desktop-body-m">Mulai dari</span>
+                            <span class="flex items-baseline font-display text-mobile-h2 font-bold leading-[1.1] tracking-tight text-text-primary md:text-desktop-h2">
+                                {{ number_format((int) $hotelMinPrice, 0, ',', '.') }}/
+                                <span class="font-sans text-ui-label font-regular tracking-normal">hari</span>
+                            </span>
+                        </div>
+                        <x-button
+                            variant="secondary"
+                            aria-label="Buka detail {{ $primaryHotel->name }}"
+                            aria-expanded="false"
+                            aria-controls="service-hotel-panel"
+                            data-service-toggle
+                            data-service-name="{{ $primaryHotel->name }}"
+                            class="!size-[62px] !gap-0 !rounded-full !p-0"
+                        >
+                            <x-slot:icon>
                                 <img
-                                    src="{{ asset('images/landing/services-info.svg') }}"
+                                    src="{{ asset('images/landing/services-plus.svg') }}"
                                     alt=""
-                                    width="20"
-                                    height="20"
-                                    class="shrink-0"
+                                    width="62"
+                                    height="62"
+                                    data-service-icon-open
                                 >
-                                <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
-                                    {{ $item }}
-                                </p>
-                            </div>
-                        @endforeach
+                                <img
+                                    src="{{ asset('images/landing/services-minus.svg') }}"
+                                    alt=""
+                                    width="62"
+                                    height="62"
+                                    data-service-icon-close
+                                    hidden
+                                >
+                            </x-slot:icon>
+                        </x-button>
                     </div>
                 </div>
 
-                <div class="mt-8 flex flex-col gap-4 border-t border-border-default pt-6 lg:flex-row lg:items-center">
-                    <p class="flex-1 text-mobile-body-m leading-[1.6] text-text-secondary md:text-desktop-body-m">
-                        DP Rp xx.xxx untuk mengunci kandang. Sisanya dibayar saat penjemputan.
-                    </p>
-                    <div class="flex flex-wrap gap-3 lg:justify-end">
-                        <x-button variant="secondary" size="md">Cek kandang kosong</x-button>
-                        <x-button variant="primary" size="md">Reservasi Pet Hotel</x-button>
+                <div
+                    id="service-hotel-panel"
+                    data-service-panel
+                    aria-labelledby="service-hotel-title"
+                    role="region"
+                    class="mt-6 rounded-lg bg-bg-surface p-5 sm:p-8"
+                    hidden
+                >
+                    <div class="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-12">
+                        <div class="flex flex-col gap-4">
+                            <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
+                                HARGA PER HARI
+                            </h4>
+                            @foreach ($hotelPrices as $price)
+                                @if (isset($price['group']))
+                                    <p class="text-mobile-body-m leading-[1.6] text-text-tertiary md:text-desktop-body-m">
+                                        {{ $price['group'] }}
+                                    </p>
+                                @else
+                                    <div class="flex items-center justify-between gap-4 border-b border-border-default py-3">
+                                        <div class="flex min-w-0 flex-col gap-1">
+                                            <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
+                                                {{ $price['name'] }}
+                                            </p>
+                                            @if ($price['detail'])
+                                                <p class="text-ui-caption font-medium text-text-tertiary">
+                                                    {{ $price['detail'] }}
+                                                </p>
+                                            @endif
+                                        </div>
+                                        <p class="shrink-0 font-display text-desktop-h3 font-bold leading-[1.2] tracking-tight text-text-primary">
+                                            {{ $price['amount'] }}
+                                        </p>
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+
+                        <div class="flex flex-col gap-4">
+                            <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
+                                SUDAH TERMASUK
+                            </h4>
+                            @foreach ($hotelIncluded as $item)
+                                <div class="flex items-start gap-3">
+                                    <img
+                                        src="{{ asset('images/landing/services-check.svg') }}"
+                                        alt=""
+                                        width="20"
+                                        height="20"
+                                        class="shrink-0"
+                                    >
+                                    <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
+                                        {{ $item }}
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="flex flex-col gap-4">
+                            <h4 class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
+                                SYARAT PENITIPAN
+                            </h4>
+                            @foreach ($hotelRequirements as $item)
+                                <div class="flex items-start gap-3">
+                                    <img
+                                        src="{{ asset('images/landing/services-info.svg') }}"
+                                        alt=""
+                                        width="20"
+                                        height="20"
+                                        class="shrink-0"
+                                    >
+                                    <p class="text-mobile-body-m leading-[1.6] text-text-primary md:text-desktop-body-m">
+                                        {{ $item }}
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="mt-8 flex flex-col gap-4 border-t border-border-default pt-6 lg:flex-row lg:items-center">
+                        <p class="flex-1 text-mobile-body-m leading-[1.6] text-text-secondary md:text-desktop-body-m">
+                            DP Rp {{ number_format((int) $primaryHotel->dp_amount, 0, ',', '.') }} untuk mengunci kandang. Sisanya dibayar saat penjemputan.
+                        </p>
+                        <div class="flex flex-wrap gap-3 lg:justify-end">
+                            <x-button href="{{ $reservasiUrl }}" variant="secondary" size="md">Cek kandang kosong</x-button>
+                            <x-button href="{{ $reservasiUrl }}" variant="primary" size="md">Reservasi {{ $primaryHotel->name }}</x-button>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </article>
+            </article>
+        @endif
     </div>
 
     <div class="flex w-full flex-col gap-5">

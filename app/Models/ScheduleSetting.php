@@ -119,7 +119,7 @@ class ScheduleSetting extends Model
 
         $closures = ScheduleClosure::query()
             ->whereDate('tanggal', $date->toDateString())
-            ->whereIn('layanan', [Service::GROOMING, 'both'])
+            ->whereIn('layanan', ['grooming', 'both'])
             ->get();
 
         $fullDayClosure = $closures->first(fn (ScheduleClosure $closure) => $closure->isTutupTanggal());
@@ -127,7 +127,7 @@ class ScheduleSetting extends Model
 
         $bookedPerSlot = Reservation::query()
             ->holdingQuota()
-            ->kategori(Service::GROOMING)
+            ->kategori('grooming')
             ->whereDate('tanggal', $date->toDateString())
             ->pluck('jam')
             ->countBy(fn (?string $time) => self::toHourMinute($time));
@@ -138,7 +138,7 @@ class ScheduleSetting extends Model
         $slots = [];
 
         foreach ($this->groomingSlotTimes($date) as $time) {
-            $slotClosure = $closures->first(fn (ScheduleClosure $closure) => $closure->layanan === Service::GROOMING
+            $slotClosure = $closures->first(fn (ScheduleClosure $closure) => $closure->layanan === 'grooming'
                 && self::toHourMinute($closure->jam) === $time);
 
             $quota = $slotClosure?->kuota ?? $this->kuota_grooming_per_jam;
