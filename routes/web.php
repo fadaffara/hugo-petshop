@@ -53,4 +53,7 @@ Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () 
 Route::prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
     Route::get('/', [JadwalController::class, 'index'])->name('index');
     Route::put('/settings', [JadwalController::class, 'updateSettings'])->name('settings.update');
+    Route::post('/closures', [JadwalController::class, 'storeClosure'])->name('closures.store');
+    Route::put('/closures/{closure}', [JadwalController::class, 'updateClosure'])->name('closures.update');
+    Route::delete('/closures/{closure}', [JadwalController::class, 'destroyClosure'])->name('closures.destroy');
 });
