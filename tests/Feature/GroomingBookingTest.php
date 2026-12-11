@@ -224,7 +224,6 @@ function groomingBookingPayload(Pet $pet, Service $service, array $overrides = [
         'pet_id' => $pet->id,
         'tanggal' => '2026-12-15',
         'jam' => '10:00',
-        'no_hp_pemilik' => '0812-3456-7890',
         'ada_kutu' => '0',
         'galak_agresif' => '0',
         'catatan_pemilik' => 'Takut hair dryer',
@@ -344,7 +343,7 @@ test('customer can book a grooming slot with booking code, cost, and deposit', f
         ->and($reservation->jenis_hewan)->toBe('kucing')
         ->and($reservation->jenis_kelamin)->toBe('betina')
         ->and($reservation->nama_pemilik)->toBe($customer->name)
-        ->and($reservation->no_hp_pemilik)->toBe('0812-3456-7890')
+        ->and($reservation->no_hp_pemilik)->toBe('081234567890')
         ->and($reservation->total_biaya)->toBe(65000)
         ->and($reservation->nominal_dp)->toBe(20000)
         ->and($reservation->sisa_bayar)->toBe(45000)
@@ -452,7 +451,6 @@ test('booking validates package, pet ownership, date, and input format', functio
     'past date' => [fn () => ['tanggal' => '2026-12-13'], 'tanggal'],
     'beyond booking window' => [fn () => ['tanggal' => '2027-01-14'], 'tanggal'],
     'bad time format' => [fn () => ['jam' => '10.00'], 'jam'],
-    'bad phone' => [fn () => ['no_hp_pemilik' => 'telepon saya'], 'no_hp_pemilik'],
 ]);
 
 test('guests are sent to login for both the booking page and booking submit', function () {
@@ -828,11 +826,11 @@ test('sending proof requires a jpg or png image of at most 2 MB', function (Clos
     'too large' => [fn () => UploadedFile::fake()->image('bukti.jpg')->size(3000), 'Ukuran bukti bayar maksimal 2 MB.'],
 ]);
 
-test('the phone number falls back to the profile and is required when the profile has none', function () {
+test('the phone number is taken from the profile and step 4 has no whatsapp field', function () {
     [$customer, $pet, $service] = groomingBookingFixture();
 
     $this->actingAs($customer)
-        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, ['no_hp_pemilik' => '']))
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, ['no_hp_pemilik' => '0899-0000-1111']))
         ->assertSessionHasNoErrors();
 
     expect(Reservation::query()->sole()->no_hp_pemilik)->toBe('081234567890');
@@ -840,12 +838,31 @@ test('the phone number falls back to the profile and is required when the profil
     $customer->update(['phone' => null]);
 
     $this->actingAs($customer->refresh())
-        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, ['no_hp_pemilik' => '', 'jam' => '11:00']))
-        ->assertSessionHasErrors(['no_hp_pemilik' => 'Nomor HP / WhatsApp wajib diisi.']);
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, ['jam' => '11:00']))
+        ->assertSessionHasNoErrors();
+
+    expect(Reservation::query()->latest('id')->first()->no_hp_pemilik)->toBe('-');
 
     $this->actingAs($customer)
         ->get(route('grooming.create', groomingWizardQuery($pet, $service, ['step' => 4])))
-        ->assertSee('name="no_hp_pemilik"', false);
+        ->assertOk()
+        ->assertDontSee('name="no_hp_pemilik"', false)
+        ->assertDontSee('Nomor WhatsApp');
+});
+
+test('opening the page with a pet_id from Anabul Saya selects that pet on step 1', function () {
+    [$customer, $pet] = groomingBookingFixture();
+    $bruno = $customer->pets()->create(['name' => 'Bruno', 'species' => 'Anjing', 'gender' => 'Jantan', 'breed' => 'Golden', 'weight_kg' => 28, 'hotel_size' => 'Large (> 10 kg)']);
+
+    $html = $this->actingAs($customer)
+        ->get(route('grooming.create', ['pet_id' => $bruno->id]))
+        ->assertOk()
+        ->assertViewHas('wizard', fn (array $wizard) => $wizard['pet_id'] === $bruno->id)
+        ->assertSeeInOrder(['Ringkasan', 'Anabul', 'Bruno · Golden'])
+        ->getContent();
+
+    expect($html)->toMatch('/data-pet-id="'.$bruno->id.'"\s+aria-current="true"/')
+        ->and($html)->not->toMatch('/data-pet-id="'.$pet->id.'"\s+aria-current="true"/');
 });
 
 test('booking errors from step 4 are shown on the page they came from', function () {

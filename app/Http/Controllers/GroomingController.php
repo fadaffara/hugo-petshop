@@ -7,6 +7,7 @@ use App\Models\Reservation;
 use App\Models\ScheduleSetting;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -187,7 +188,6 @@ class GroomingController extends Controller
                 'deadline_label' => $this->paymentDeadlineLabel(),
             ],
             'petSpeciesById' => $pets->mapWithKeys(fn (Pet $item) => [$item->id => $this->petSpecies($item)])->all(),
-            'customerPhone' => $request->user()?->phone,
             'latestReservation' => $this->latestBookedReservation($request),
         ]);
 
@@ -278,7 +278,6 @@ class GroomingController extends Controller
             ] : ['nullable'],
             'checkout' => $isPetHotel ? ['required', 'date_format:Y-m-d', 'after:checkin'] : ['nullable'],
             'syarat_disetujui' => $isPetHotel ? ['accepted'] : ['nullable'],
-            'no_hp_pemilik' => [filled($user->phone) ? 'nullable' : 'required', 'string', 'regex:/^[0-9+\-\s]{8,20}$/'],
             'kondisi_sehat' => ['nullable', 'boolean'],
             'vaksin_valid' => ['nullable', 'boolean'],
             'ada_kutu' => ['nullable', 'boolean'],
@@ -304,8 +303,6 @@ class GroomingController extends Controller
             'checkout.required' => 'Pilih tanggal check-out.',
             'checkout.after' => 'Tanggal check-out harus setelah check-in.',
             'syarat_disetujui.accepted' => 'Centang persetujuan syarat penitipan untuk lanjut ke pembayaran DP.',
-            'no_hp_pemilik.required' => 'Nomor HP / WhatsApp wajib diisi.',
-            'no_hp_pemilik.regex' => 'Nomor HP hanya berisi angka, spasi, +, atau -, 8–20 karakter.',
             'catatan_pemilik.max' => 'Catatan maksimal 500 karakter.',
             'metode_bayar.in' => 'Metode bayar harus QRIS atau transfer bank.',
             'bukti_bayar.required_if' => 'Unggah bukti bayar DP, atau pilih Bayar nanti.',
@@ -439,7 +436,7 @@ class GroomingController extends Controller
             'pet_id' => $pet->id,
             'sumber' => 'online',
             'nama_pemilik' => $user->name,
-            'no_hp_pemilik' => trim((string) ($validated['no_hp_pemilik'] ?? $user->phone)),
+            'no_hp_pemilik' => $this->customerPhone($user),
             'email_pemilik' => $user->email,
             'nama_hewan' => $pet->name,
             'jenis_hewan' => $species,
@@ -936,6 +933,17 @@ class GroomingController extends Controller
         return $species === null
             || blank($service->target_pet)
             || str_contains(strtolower($service->target_pet), $species);
+    }
+
+    /**
+     * Nomor HP pemilik diambil otomatis dari profil akun (kolom phone, atau no_hp bila ada),
+     * dipotong ke 20 karakter sesuai kolom reservations.no_hp_pemilik; "-" bila profil belum diisi.
+     */
+    private function customerPhone(User $user): string
+    {
+        $phone = trim((string) ($user->getAttribute('phone') ?? $user->getAttribute('no_hp') ?? ''));
+
+        return $phone === '' ? '-' : mb_substr($phone, 0, 20);
     }
 
     /**

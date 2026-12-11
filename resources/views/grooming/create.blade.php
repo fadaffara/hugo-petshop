@@ -710,16 +710,6 @@
                                     <p class="rounded-md bg-status-approved-bg px-4 py-3 text-dashboard-body text-status-approved-fg">Paket ini tanpa DP, jadi reservasi langsung disetujui setelah dikirim.</p>
                                 @endif
 
-                                @if (blank($customerPhone))
-                                    <div class="flex flex-col gap-2">
-                                        <label for="no-hp-pemilik" class="text-ui-label font-semibold text-text-primary">Nomor WhatsApp</label>
-                                        <input id="no-hp-pemilik" type="tel" name="no_hp_pemilik" value="{{ old('no_hp_pemilik') }}" placeholder="0812-3456-7890" class="{{ $textFieldClass }}">
-                                        @error('no_hp_pemilik')
-                                            <p class="{{ $fieldErrorClass }}">{{ $message }}</p>
-                                        @enderror
-                                    </div>
-                                @endif
-
                                 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-default pt-5">
                                     <x-button variant="ghost" size="sm" :href="$stepUrl(3)">← Kembali</x-button>
                                     <div class="flex flex-wrap items-center gap-3">
