@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GaleriController;
 use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\PaketController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\GroomingController;
 use App\Http\Controllers\PetController;
 use App\Models\Gallery;
 use App\Models\Pet;
+use App\Models\Reservation;
 use App\Models\Service;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Auth;
@@ -80,13 +82,47 @@ Route::post('/logout', [LoginController::class, 'logout'])
 
 Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/dashboard', function () {
+        $userId = Auth::id();
+
         $petsQuery = Pet::query();
         if (Schema::hasColumn('pets', 'user_id')) {
-            $petsQuery->where('user_id', Auth::id());
+            $petsQuery->where('user_id', $userId);
+        }
+
+        $pendingPayments = collect();
+        $upcomingReservation = null;
+
+        if (Schema::hasTable('reservations')) {
+            $pendingPayments = Reservation::query()
+                ->with(['service', 'pet'])
+                ->where('user_id', $userId)
+                ->where('status', Reservation::MENUNGGU_PEMBAYARAN)
+                ->where(function ($query) {
+                    $query->whereNull('batas_bayar_at')
+                        ->orWhere('batas_bayar_at', '>', now());
+                })
+                ->orderBy('batas_bayar_at')
+                ->orderByDesc('id')
+                ->get();
+
+            $upcomingReservation = Reservation::query()
+                ->with(['service', 'pet'])
+                ->where('user_id', $userId)
+                ->whereIn('status', [
+                    Reservation::MENUNGGU_PEMBAYARAN,
+                    Reservation::MENUNGGU_VERIFIKASI,
+                    Reservation::DISETUJUI,
+                ])
+                ->orderBy('tanggal')
+                ->orderBy('jam')
+                ->first();
         }
 
         return view('user.dashboard', [
             'pets' => $petsQuery->latest()->get(),
+            'pendingPayments' => $pendingPayments,
+            'upcomingReservation' => $upcomingReservation,
+            'unreadNotifications' => $pendingPayments->count(),
         ]);
     })->name('dashboard');
 
@@ -120,6 +156,10 @@ Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () 
 | Daffa — Modul 3: Jadwal & Kuota, Pemesanan Grooming
 |--------------------------------------------------------------------------
 */
+
+Route::get('/admin', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'role:admin'])
+    ->name('admin.dashboard');
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
     Route::get('/', [JadwalController::class, 'index'])->name('index');
