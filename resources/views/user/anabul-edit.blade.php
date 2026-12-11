@@ -153,25 +153,7 @@
                             >
                         </div>
 
-                        <div>
-                            <label for="hotel_size" class="block text-dashboard-label font-semibold text-text-primary">
-                                Ukuran Pet Hotel <span class="text-status-cancelled-fg">*</span>
-                            </label>
-                            <select
-                                id="hotel_size"
-                                name="hotel_size"
-                                required
-                                class="mt-1.5 w-full rounded-xl border border-border-default bg-bg-surface px-4 py-2.5 text-dashboard-body text-text-primary focus:border-border-strong focus:outline-none"
-                            >
-                                <option value="">Pilih ukuran kandang</option>
-                                <option value="Kucing" @selected(old('hotel_size', $pet->hotel_size) === 'Kucing')>Kucing</option>
-                                <option value="Small (<= 4 kg)" @selected(old('hotel_size', $pet->hotel_size) === 'Small (<= 4 kg)')>Small (&le; 4 kg)</option>
-                                <option value="Medium (4-10 kg)" @selected(old('hotel_size', $pet->hotel_size) === 'Medium (4-10 kg)')>Medium (4-10 kg)</option>
-                                <option value="Large (> 10 kg)" @selected(old('hotel_size', $pet->hotel_size) === 'Large (> 10 kg)')>Large (&gt; 10 kg)</option>
-                            </select>
-                        </div>
-
-                        <div>
+                        <div class="sm:col-span-2">
                             <label for="photo_path" class="block text-dashboard-label font-semibold text-text-primary">
                                 Ganti Foto Anabul (Opsional)
                             </label>

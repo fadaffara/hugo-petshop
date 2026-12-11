@@ -84,28 +84,15 @@
 
                                 <article class="flex flex-col justify-between rounded-2xl border border-border-default bg-bg-surface p-5">
                                     <div>
-                                        {{-- Header Kartu Paket --}}
+                                        {{-- Header Kartu Paket (Tanpa Foto) --}}
                                         <div class="flex items-start justify-between gap-3">
-                                            <div class="flex items-center gap-3">
-                                                <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-yellow-100 text-ui-caption font-medium text-text-accent">
-                                                    @if (! empty($service->photo_path))
-                                                        <img
-                                                            src="{{ asset($service->photo_path) }}"
-                                                            alt="{{ $service->name }}"
-                                                            class="size-full object-cover"
-                                                        >
-                                                    @else
-                                                        <span>[ Foto ]</span>
-                                                    @endif
-                                                </div>
-                                                <div>
-                                                    <h2 class="font-display text-dashboard-section-title font-bold text-text-primary">
-                                                        {{ $service->name }}
-                                                    </h2>
-                                                    <p class="text-dashboard-label text-text-secondary">
-                                                        {{ $subtitle }}
-                                                    </p>
-                                                </div>
+                                            <div class="min-w-0">
+                                                <h2 class="font-display text-dashboard-section-title font-bold text-text-primary">
+                                                    {{ $service->name }}
+                                                </h2>
+                                                <p class="text-dashboard-label text-text-secondary">
+                                                    {{ $subtitle }}
+                                                </p>
                                             </div>
 
                                             <form
