@@ -43,6 +43,14 @@ class User extends Authenticatable
         return $this->hasMany(Reservation::class);
     }
 
+    /**
+     * @return HasMany<HealthReport, $this>
+     */
+    public function healthReports(): HasMany
+    {
+        return $this->hasMany(HealthReport::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

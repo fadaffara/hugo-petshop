@@ -48,6 +48,14 @@ class Pet extends Model
         return $this->hasMany(Reservation::class);
     }
 
+    /**
+     * @return HasMany<HealthReport, $this>
+     */
+    public function healthReports(): HasMany
+    {
+        return $this->hasMany(HealthReport::class);
+    }
+
     public function getAgeAttribute(): string
     {
         return $this->age_years.' tahun';
