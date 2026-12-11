@@ -84,6 +84,7 @@ class ReservasiController extends Controller
             ? Reservation::with(['service', 'user', 'pet'])->find($detailId)
             : null;
 
+        $aksi = $detail && in_array($request->query('aksi'), ['tolak', 'bayar', 'batal'], true) ? $request->query('aksi') : null;
         $modal = in_array($request->query('modal'), ['tambah', 'rekap'], true) ? $request->query('modal') : null;
         $manualForm = $modal === 'tambah' ? $this->buildManualFormState($request) : null;
         $rekap = $modal === 'rekap' ? $this->buildRekapState($request) : null;
@@ -96,6 +97,7 @@ class ReservasiController extends Controller
             'modal' => $modal,
             'manualForm' => $manualForm,
             'rekap' => $rekap,
+            'aksi' => $aksi,
             'waitingVerificationCount' => $waitingVerificationCount,
             'filters' => [
                 'q' => $search,
@@ -310,6 +312,160 @@ class ReservasiController extends Controller
         return redirect()
             ->route('admin.reservasi.index', ['detail' => $reservation->id])
             ->with('success', "Reservasi {$reservation->kode_booking} atas nama {$reservation->nama_pemilik} berhasil disimpan.");
+    }
+
+    /**
+     * Setujui bukti DP yang sedang menunggu verifikasi: slot terkunci atas nama admin yang login.
+     */
+    public function setujui(Request $request, Reservation $reservation): RedirectResponse
+    {
+        $this->ensureStatus($reservation, [Reservation::MENUNGGU_VERIFIKASI]);
+
+        $reservation->update([
+            'status' => Reservation::DISETUJUI,
+            'dp_dibayar_at' => $reservation->dp_dibayar_at ?? now(),
+            'disetujui_at' => now(),
+            'disetujui_oleh' => $request->user()->name,
+            'batas_bayar_at' => null,
+        ]);
+
+        return $this->backToDetail($reservation, "DP reservasi {$this->nomorTampil($reservation)} disetujui.");
+    }
+
+    /**
+     * Tolak bukti DP: minta pelanggan upload ulang (kembali Menunggu Pembayaran dengan batas bayar baru) atau batalkan reservasi.
+     */
+    public function tolak(Request $request, Reservation $reservation): RedirectResponse
+    {
+        $this->ensureStatus($reservation, [Reservation::MENUNGGU_VERIFIKASI]);
+
+        $validated = $request->validate([
+            'tindakan' => ['required', Rule::in(['upload_ulang', 'batalkan'])],
+            'alasan' => ['nullable', 'string', 'max:255'],
+            'catatan' => ['required', 'string', 'max:1000'],
+        ], [
+            'tindakan.required' => 'Pilih tindakan penolakan.',
+            'catatan.required' => 'Isi alasan penolakan untuk pelanggan.',
+        ]);
+
+        $rejection = [
+            'alasan_tolak_bukti' => $validated['alasan'] ?? null,
+            'catatan_tolak_bukti' => $validated['catatan'],
+            'ditolak_at' => now(),
+        ];
+
+        $reservation->update($validated['tindakan'] === 'upload_ulang'
+            ? $rejection + [
+                'status' => Reservation::MENUNGGU_PEMBAYARAN,
+                'batas_bayar_at' => now()->addHours($this->paymentDeadlineHours()),
+                'bukti_path' => null,
+                'bukti_uploaded_at' => null,
+            ]
+            : $rejection + [
+                'status' => Reservation::DIBATALKAN,
+                'dibatalkan_at' => now(),
+                'dibatalkan_oleh' => 'admin',
+                'alasan_batal' => $validated['catatan'],
+            ]);
+
+        return $this->backToDetail($reservation, $validated['tindakan'] === 'upload_ulang'
+            ? "Bukti DP {$this->nomorTampil($reservation)} ditolak. Pelanggan diminta upload ulang."
+            : "Reservasi {$this->nomorTampil($reservation)} dibatalkan.");
+    }
+
+    /**
+     * Tandai DP reservasi yang menunggu pembayaran sudah diterima (tunai di toko atau transfer via WhatsApp).
+     */
+    public function tandaiBayar(Request $request, Reservation $reservation): RedirectResponse
+    {
+        $this->ensureStatus($reservation, [Reservation::MENUNGGU_PEMBAYARAN]);
+
+        $validated = $request->validate([
+            'metode' => ['required', Rule::in(['tunai', 'transfer'])],
+            'nama_pengirim' => ['nullable', 'required_if:metode,transfer', 'string', 'max:100'],
+            'bank_pengirim' => ['nullable', 'required_if:metode,transfer', 'string', 'max:60'],
+            'bukti_bayar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+        ], [
+            'metode.required' => 'Pilih cara pembayaran DP.',
+            'nama_pengirim.required_if' => 'Isi nama pengirim transfer.',
+            'bank_pengirim.required_if' => 'Isi bank pengirim transfer.',
+            'bukti_bayar.image' => 'Bukti transfer harus berupa gambar.',
+            'bukti_bayar.mimes' => 'Bukti transfer harus JPG atau PNG.',
+            'bukti_bayar.max' => 'Ukuran bukti transfer maksimal 2 MB.',
+        ]);
+
+        $isTransfer = $validated['metode'] === 'transfer';
+        $proofPath = $isTransfer && $request->hasFile('bukti_bayar')
+            ? 'storage/'.$request->file('bukti_bayar')->store('bukti-dp', 'public')
+            : null;
+
+        $reservation->update([
+            'status' => Reservation::DISETUJUI,
+            'metode_bayar' => $isTransfer ? 'transfer_bank' : 'tunai',
+            'nama_pengirim' => $isTransfer ? $validated['nama_pengirim'] : null,
+            'bank_pengirim' => $isTransfer ? $validated['bank_pengirim'] : null,
+            'bukti_path' => $proofPath ?? $reservation->bukti_path,
+            'bukti_uploaded_at' => $proofPath ? now() : $reservation->bukti_uploaded_at,
+            'dp_dibayar_at' => now(),
+            'disetujui_at' => now(),
+            'disetujui_oleh' => $request->user()->name,
+            'batas_bayar_at' => null,
+        ]);
+
+        return $this->backToDetail($reservation, "DP reservasi {$this->nomorTampil($reservation)} ditandai sudah dibayar.");
+    }
+
+    /**
+     * Batalkan reservasi yang belum selesai; slot dibuka lagi. DP yang dikembalikan dicatat perlu refund manual.
+     */
+    public function batalkan(Request $request, Reservation $reservation): RedirectResponse
+    {
+        $this->ensureStatus($reservation, [Reservation::MENUNGGU_PEMBAYARAN, Reservation::MENUNGGU_VERIFIKASI, Reservation::DISETUJUI]);
+
+        $validated = $request->validate([
+            'dp' => ['required', Rule::in(['dikembalikan', 'hangus'])],
+            'alasan_batal' => ['required', 'string', 'max:1000'],
+        ], [
+            'dp.required' => 'Pilih nasib DP pelanggan.',
+            'alasan_batal.required' => 'Isi alasan pembatalan untuk pelanggan.',
+        ]);
+
+        $dpWasPaid = $reservation->dp_dibayar_at !== null || $reservation->bukti_path !== null;
+
+        $reservation->update([
+            'status' => Reservation::DIBATALKAN,
+            'dibatalkan_at' => now(),
+            'dibatalkan_oleh' => 'admin',
+            'alasan_batal' => $validated['alasan_batal'],
+            'status_refund' => $dpWasPaid && $validated['dp'] === 'dikembalikan' ? 'perlu_refund_manual' : 'none',
+            'batas_bayar_at' => null,
+        ]);
+
+        return $this->backToDetail($reservation, "Reservasi {$this->nomorTampil($reservation)} dibatalkan.");
+    }
+
+    /**
+     * @param  list<string>  $allowedStatuses
+     */
+    private function ensureStatus(Reservation $reservation, array $allowedStatuses): void
+    {
+        if (! in_array($reservation->status, $allowedStatuses, true)) {
+            throw ValidationException::withMessages([
+                'status' => "Reservasi {$this->nomorTampil($reservation)} sudah berstatus {$reservation->labelStatus()}, aksi ini tidak bisa dilakukan.",
+            ]);
+        }
+    }
+
+    private function backToDetail(Reservation $reservation, string $message): RedirectResponse
+    {
+        return redirect()
+            ->route('admin.reservasi.index', ['detail' => $reservation->id])
+            ->with('success', $message);
+    }
+
+    private function nomorTampil(Reservation $reservation): string
+    {
+        return '#'.str_pad((string) $reservation->id, 4, '0', STR_PAD_LEFT);
     }
 
     /**

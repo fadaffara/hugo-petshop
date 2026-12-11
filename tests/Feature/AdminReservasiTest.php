@@ -328,3 +328,169 @@ test('reservation detail shows health report actions for approved and finished r
     'approved' => [Reservation::DISETUJUI, ['Tandai selesai &amp; isi report']],
     'finished' => [Reservation::SELESAI, ['Unduh card', 'Lihat card']],
 ]);
+
+function groomingPackage(): Service
+{
+    return Service::create(['name' => 'Paket Kucing', 'category' => 'grooming', 'price' => 80000, 'dp_amount' => 30000]);
+}
+
+test('admin approves a deposit that is waiting for verification', function () {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_VERIFIKASI, [
+        'bukti_path' => 'storage/bukti-dp/a.jpg',
+        'bukti_uploaded_at' => now(),
+        'batas_bayar_at' => now()->addHour(),
+    ]);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route('admin.reservasi.setujui', $reservation))
+        ->assertRedirect(route('admin.reservasi.index', ['detail' => $reservation->id]))
+        ->assertSessionHas('success');
+
+    $reservation->refresh();
+
+    expect($reservation->status)->toBe(Reservation::DISETUJUI)
+        ->and($reservation->disetujui_oleh)->toBe('Julio')
+        ->and($reservation->disetujui_at->equalTo(now()))->toBeTrue()
+        ->and($reservation->dp_dibayar_at)->not->toBeNull()
+        ->and($reservation->batas_bayar_at)->toBeNull();
+});
+
+test('rejecting a deposit proof asks the customer to upload again with a new deadline', function () {
+    Setting::current()->update(['dp_deadline' => '1 jam setelah reservasi']);
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_VERIFIKASI, [
+        'bukti_path' => 'storage/bukti-dp/a.jpg',
+        'bukti_uploaded_at' => now(),
+    ]);
+
+    $this->actingAs(reservasiAdmin())->patch(route('admin.reservasi.tolak', $reservation), [
+        'tindakan' => 'upload_ulang',
+        'alasan' => 'Bukti tidak terbaca',
+        'catatan' => 'Mohon upload ulang foto yang jelas.',
+    ])->assertSessionHasNoErrors();
+
+    $reservation->refresh();
+
+    expect($reservation->status)->toBe(Reservation::MENUNGGU_PEMBAYARAN)
+        ->and($reservation->alasan_tolak_bukti)->toBe('Bukti tidak terbaca')
+        ->and($reservation->catatan_tolak_bukti)->toBe('Mohon upload ulang foto yang jelas.')
+        ->and($reservation->bukti_path)->toBeNull()
+        ->and($reservation->batas_bayar_at->equalTo(now()->addHour()))->toBeTrue();
+});
+
+test('rejecting a deposit proof can cancel the reservation instead', function () {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_VERIFIKASI);
+
+    $this->actingAs(reservasiAdmin())->patch(route('admin.reservasi.tolak', $reservation), [
+        'tindakan' => 'batalkan',
+        'catatan' => 'Nominal transfer tidak sesuai.',
+    ])->assertSessionHasNoErrors();
+
+    $reservation->refresh();
+
+    expect($reservation->status)->toBe(Reservation::DIBATALKAN)
+        ->and($reservation->dibatalkan_oleh)->toBe('admin')
+        ->and($reservation->alasan_batal)->toBe('Nominal transfer tidak sesuai.');
+});
+
+test('rejecting needs a reason for the customer', function () {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_VERIFIKASI);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route('admin.reservasi.tolak', $reservation), ['tindakan' => 'upload_ulang'])
+        ->assertSessionHasErrors(['catatan' => 'Isi alasan penolakan untuk pelanggan.']);
+
+    expect($reservation->refresh()->status)->toBe(Reservation::MENUNGGU_VERIFIKASI);
+});
+
+test('admin marks an unpaid deposit as paid in cash or by transfer', function (array $payload, string $expectedMethod, ?string $expectedSender) {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN, [
+        'sumber' => 'telepon',
+        'batas_bayar_at' => now()->addHour(),
+    ]);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route('admin.reservasi.tandai-bayar', $reservation), $payload)
+        ->assertSessionHasNoErrors();
+
+    $reservation->refresh();
+
+    expect($reservation->status)->toBe(Reservation::DISETUJUI)
+        ->and($reservation->metode_bayar)->toBe($expectedMethod)
+        ->and($reservation->nama_pengirim)->toBe($expectedSender)
+        ->and($reservation->disetujui_oleh)->toBe('Julio')
+        ->and($reservation->batas_bayar_at)->toBeNull();
+})->with([
+    'cash' => [['metode' => 'tunai'], 'tunai', null],
+    'transfer' => [['metode' => 'transfer', 'nama_pengirim' => 'Riski', 'bank_pengirim' => 'BCA'], 'transfer_bank', 'Riski'],
+]);
+
+test('marking a transfer as paid needs the sender name and bank', function () {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route('admin.reservasi.tandai-bayar', $reservation), ['metode' => 'transfer'])
+        ->assertSessionHasErrors([
+            'nama_pengirim' => 'Isi nama pengirim transfer.',
+            'bank_pengirim' => 'Isi bank pengirim transfer.',
+        ]);
+});
+
+test('cancelling a paid reservation records whether the deposit must be refunded', function (string $dp, string $expectedRefund) {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::DISETUJUI, ['dp_dibayar_at' => now()]);
+
+    $this->actingAs(reservasiAdmin())->patch(route('admin.reservasi.batalkan', $reservation), [
+        'dp' => $dp,
+        'alasan_batal' => 'Pelanggan minta batal.',
+    ])->assertSessionHasNoErrors();
+
+    $reservation->refresh();
+
+    expect($reservation->status)->toBe(Reservation::DIBATALKAN)
+        ->and($reservation->dibatalkan_oleh)->toBe('admin')
+        ->and($reservation->alasan_batal)->toBe('Pelanggan minta batal.')
+        ->and($reservation->status_refund)->toBe($expectedRefund);
+})->with([
+    'refunded' => ['dikembalikan', 'perlu_refund_manual'],
+    'forfeited' => ['hangus', 'none'],
+]);
+
+test('actions are refused when the reservation is no longer in a matching status', function (string $route, string $status) {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', $status);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route($route, $reservation), ['metode' => 'tunai', 'dp' => 'hangus', 'alasan_batal' => 'x', 'tindakan' => 'batalkan', 'catatan' => 'x'])
+        ->assertSessionHasErrors('status');
+
+    expect($reservation->refresh()->status)->toBe($status);
+})->with([
+    'approve finished' => ['admin.reservasi.setujui', Reservation::SELESAI],
+    'reject approved' => ['admin.reservasi.tolak', Reservation::DISETUJUI],
+    'mark paid approved' => ['admin.reservasi.tandai-bayar', Reservation::DISETUJUI],
+    'cancel finished' => ['admin.reservasi.batalkan', Reservation::SELESAI],
+]);
+
+test('drawer shows the actions that fit each status and opens their modals', function (string $status, string $aksi, array $expected) {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', $status, ['sumber' => 'telepon']);
+
+    $response = $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', ['detail' => $reservation->id, 'aksi' => $aksi]))
+        ->assertOk();
+
+    foreach ($expected as $text) {
+        $response->assertSee($text, false);
+    }
+})->with([
+    'waiting verification' => [Reservation::MENUNGGU_VERIFIKASI, 'tolak', ['Setujui DP', 'Tolak pembayaran #', 'Tolak &amp; kirim', 'Nominal tidak sesuai DP']],
+    'waiting payment' => [Reservation::MENUNGGU_PEMBAYARAN, 'bayar', ['Belum ada pembayaran', 'Tandai sudah bayar', 'Simpan &amp; setujui', 'Transfer (bukti via WhatsApp)']],
+    'approved' => [Reservation::DISETUJUI, 'batal', ['Batalkan', 'DP dikembalikan', 'DP hangus', 'Permintaan pelanggan']],
+]);
+
+test('customers cannot run reservation actions', function () {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_VERIFIKASI);
+
+    $this->actingAs(User::factory()->create(['role' => 'user']))
+        ->patch(route('admin.reservasi.setujui', $reservation))
+        ->assertForbidden();
+
+    expect($reservation->refresh()->status)->toBe(Reservation::MENUNGGU_VERIFIKASI);
+});

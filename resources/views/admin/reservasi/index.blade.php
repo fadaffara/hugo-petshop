@@ -349,6 +349,8 @@
                     ? ['label' => 'Dibatalkan' . ($detail->alasan_batal ? ' · ' . $detail->alasan_batal : ''), 'waktu' => $detail->dibatalkan_at, 'done' => true]
                     : ['label' => 'Selesai · health report', 'waktu' => $detail->selesai_at, 'done' => $detail->selesai_at !== null];
                 $rekeningToko = \App\Models\Setting::current()->bank_account;
+                $detailUrlTanpaAksi = route('admin.reservasi.index', request()->except('aksi'));
+                $actionUrl = fn (string $aksiBaru): string => route('admin.reservasi.index', array_merge(request()->except('aksi'), ['aksi' => $aksiBaru]));
                 $skrining = [
                     ['Kondisi sehat', $detail->kondisi_sehat],
                     ['Kutu / caplak', $detail->ada_kutu],
@@ -393,6 +395,13 @@
                     </header>
 
                     <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-dashboard-body">
+                        @if (session('success'))
+                            <p role="status" class="rounded-lg bg-status-approved-bg px-4 py-3 font-medium text-status-approved-fg">{{ session('success') }}</p>
+                        @endif
+                        @if ($errors->has('status'))
+                            <p role="alert" class="rounded-lg bg-status-cancelled-bg px-4 py-3 font-medium text-status-cancelled-fg">{{ $errors->first('status') }}</p>
+                        @endif
+
                         <section>
                             <h3 class="{{ $eyebrowClass }}">Pelanggan</h3>
                             <dl class="mt-2 grid grid-cols-[142px_1fr] gap-x-2 gap-y-2.5">
@@ -444,6 +453,32 @@
                         <section>
                             <h3 class="{{ $eyebrowClass }}">Pembayaran DP</h3>
 
+                            @if ($isDibatalkan)
+                                <p class="mt-2 flex items-start gap-2 rounded-lg bg-status-cancelled-bg px-4 py-3 font-semibold text-status-cancelled-fg">
+                                    <svg class="mt-0.5 size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" stroke-linecap="round" /></svg>
+                                    <span>
+                                        @if ($detail->dibatalkan_oleh === 'sistem')
+                                            Dibatalkan otomatis &middot; DP tidak masuk sampai batas bayar
+                                        @else
+                                            Dibatalkan {{ $detail->dibatalkan_oleh ?? 'admin' }}{{ $detail->dibatalkan_at ? ' ' . $detail->dibatalkan_at->locale('id')->translatedFormat('j M · H.i') : '' }}{{ $detail->status_refund === 'perlu_refund_manual' ? ' · DP perlu dikembalikan' : '' }}
+                                        @endif
+                                    </span>
+                                </p>
+                            @elseif ($detail->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN)
+                                <div class="mt-2 rounded-lg bg-status-waiting-bg px-4 py-3 text-status-waiting-fg">
+                                    @if ($detail->ditolak_at)
+                                        <p class="font-semibold">Bukti DP ditolak{{ $detail->alasan_tolak_bukti ? ' · ' . $detail->alasan_tolak_bukti : '' }}</p>
+                                        <p class="mt-1">{{ $detail->catatan_tolak_bukti }}</p>
+                                    @elseif ($detail->sumber !== 'online')
+                                        <p class="font-semibold">Belum ada pembayaran</p>
+                                        <p class="mt-1">Reservasi {{ $detail->sumber === 'telepon' ? 'telepon' : 'manual' }} tidak upload bukti lewat sistem. Klik "Tandai sudah bayar" saat DP diterima, tunai atau transfer dengan bukti via WhatsApp.</p>
+                                    @else
+                                        <p class="font-semibold">Menunggu pelanggan membayar DP</p>
+                                        <p class="mt-1">Pelanggan belum upload bukti. Klik "Tandai sudah bayar" bila DP diterima di luar sistem.</p>
+                                    @endif
+                                </div>
+                            @endif
+
                             @if ($dpDisetujuiAt && ! $isDibatalkan)
                                 <p class="mt-2 flex items-center gap-2 rounded-lg bg-status-approved-bg px-4 py-3 font-semibold text-status-approved-fg">
                                     <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -471,6 +506,10 @@
                                 @if ($rekeningToko && $detail->metode_bayar !== 'tunai')
                                     <dt class="text-text-tertiary">Ke rekening</dt>
                                     <dd class="font-semibold text-text-primary">{{ $rekeningToko }}</dd>
+                                @endif
+                                @if ($detail->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN && $detail->batas_bayar_at)
+                                    <dt class="text-text-tertiary">Batas bayar</dt>
+                                    <dd class="font-semibold text-text-primary">{{ $detail->batas_bayar_at->locale('id')->translatedFormat('j M · H.i') }}</dd>
                                 @endif
                             </dl>
 
@@ -531,9 +570,19 @@
                     </div>
 
                     <footer class="flex flex-wrap justify-end gap-3 border-t border-border-default px-6 py-4">
-                        @if ($detail->status === \App\Models\Reservation::DISETUJUI)
+                        @if ($detail->status === \App\Models\Reservation::MENUNGGU_VERIFIKASI)
+                            <x-button variant="ghost" size="md" :href="$actionUrl('tolak')" class="flex-1">Tolak</x-button>
+                            <form method="POST" action="{{ route('admin.reservasi.setujui', $detail) }}" class="flex flex-1">
+                                @csrf
+                                @method('PATCH')
+                                <x-button variant="primary" size="md" type="submit" class="flex-1">Setujui DP</x-button>
+                            </form>
+                        @elseif ($detail->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN)
+                            <x-button variant="ghost" size="md" :href="$actionUrl('batal')" class="flex-1">Batalkan</x-button>
+                            <x-button variant="primary" size="md" :href="$actionUrl('bayar')" class="flex-1">Tandai sudah bayar</x-button>
+                        @elseif ($detail->status === \App\Models\Reservation::DISETUJUI)
                             @php $isiReportUrl = $routeIfReady('admin.health-report.create', ['reservation' => $detail->id]); @endphp
-                            <x-button variant="ghost" size="md" :href="$closeDetailUrl">Tutup</x-button>
+                            <x-button variant="ghost" size="md" :href="$actionUrl('batal')">Batalkan</x-button>
                             @if ($isiReportUrl)
                                 <x-button variant="primary" size="md" :href="$isiReportUrl">
                                     Tandai selesai &amp; isi report
@@ -562,11 +611,236 @@
                                 <span role="button" aria-disabled="true" title="Menunggu modul Health Report" class="{{ $pendingButtonClass }} bg-action-primary text-action-on-primary">Lihat card</span>
                             @endif
                         @else
-                            <x-button variant="ghost" size="md" :href="$closeDetailUrl">Tutup</x-button>
+                            <a href="{{ $closeDetailUrl }}" class="inline-flex h-12 items-center justify-center rounded-pill bg-bg-inverse px-6 text-ui-button font-semibold leading-none text-text-inverse transition-colors hover:bg-bg-inverse-raised">Tutup</a>
                         @endif
                     </footer>
                 </aside>
             </div>
+
+            {{-- ================= MODAL AKSI RESERVASI (tolak / tandai bayar / batalkan) ================= --}}
+            @if ($aksi)
+                @php
+                    $nomorDetail = '#' . str_pad((string) $detail->id, 4, '0', STR_PAD_LEFT);
+                    $dpLabel = $formatRupiah($detail->nominal_dp);
+                    $choiceCardClass = 'flex cursor-pointer gap-3 rounded-xl border border-border-default bg-bg-surface p-4 transition-colors hover:bg-bg-subtle has-[:checked]:border-[1.5px] has-[:checked]:border-border-strong has-[:checked]:bg-bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action-primary/40';
+                    $reasonChipClass = 'inline-flex h-8 cursor-pointer items-center rounded-pill border border-border-default bg-bg-surface px-3 text-ui-caption font-medium text-text-primary transition-colors hover:bg-bg-muted has-[:checked]:border-transparent has-[:checked]:bg-bg-inverse has-[:checked]:text-text-inverse';
+                    $textareaClass = 'mt-2 block min-h-24 w-full rounded-lg border-[1.5px] border-border-strong bg-bg-surface px-4 py-3 text-dashboard-body text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-action-primary/30';
+                    $aksiConfig = match ($aksi) {
+                        'tolak' => [
+                            'title' => "Tolak pembayaran {$nomorDetail}?",
+                            'subtitle' => 'Pilih tindakannya. Pelanggan akan mendapat notifikasi di dashboard dan email.',
+                            'tone' => 'danger',
+                            'action' => route('admin.reservasi.tolak', $detail),
+                            'submit' => 'Tolak & kirim',
+                            'cancel' => 'Batal',
+                        ],
+                        'bayar' => [
+                            'title' => "Tandai DP {$nomorDetail} sudah dibayar?",
+                            'subtitle' => 'Status langsung jadi Disetujui dan slot terkunci. Tercatat atas nama admin yang login.',
+                            'tone' => 'success',
+                            'action' => route('admin.reservasi.tandai-bayar', $detail),
+                            'submit' => 'Simpan & setujui',
+                            'cancel' => 'Batal',
+                        ],
+                        'batal' => [
+                            'title' => "Batalkan reservasi {$nomorDetail}?",
+                            'subtitle' => 'Slot dibuka lagi dan pelanggan mendapat notifikasi. Status jadi Dibatalkan.',
+                            'tone' => 'danger',
+                            'action' => route('admin.reservasi.batalkan', $detail),
+                            'submit' => 'Batalkan reservasi',
+                            'cancel' => 'Kembali',
+                        ],
+                    };
+                    $reasonTemplates = match ($aksi) {
+                        'tolak' => [
+                            'Nominal tidak sesuai DP' => "Nominal transfer tidak sesuai DP {$dpLabel}. Mohon upload ulang bukti transfer yang sesuai.",
+                            'Bukti tidak terbaca' => 'Bukti transfer tidak terbaca. Mohon upload ulang foto atau screenshot yang jelas.',
+                            'Rekening tujuan salah' => 'Transfer masuk ke rekening yang salah. Mohon transfer ke ' . ($rekeningToko ?: 'rekening Hugo Petshop') . ' lalu upload ulang bukti.',
+                        ],
+                        'batal' => [
+                            'Permintaan pelanggan' => 'Pelanggan minta batal.',
+                            'Anabul sakit' => 'Anabul sedang sakit sehingga reservasi dibatalkan.',
+                            'Toko tutup' => 'Hugo Petshop tutup pada jadwal ini sehingga reservasi dibatalkan.',
+                        ],
+                        default => [],
+                    };
+                @endphp
+                <div class="fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-bg-inverse/40 p-4">
+                    <a href="{{ $detailUrlTanpaAksi }}" aria-label="Tutup" class="absolute inset-0"></a>
+
+                    <section role="dialog" aria-modal="true" aria-labelledby="aksi-modal-title" class="relative w-full max-w-[520px] rounded-2xl bg-bg-surface p-6 shadow-xl">
+                        <header class="flex items-start gap-3">
+                            <span @class([
+                                'grid size-12 shrink-0 place-items-center rounded-full',
+                                'bg-status-cancelled-bg text-status-cancelled-fg' => $aksiConfig['tone'] === 'danger',
+                                'bg-status-approved-bg text-status-approved-fg' => $aksiConfig['tone'] === 'success',
+                            ]) aria-hidden="true">
+                                @if ($aksiConfig['tone'] === 'danger')
+                                    <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" stroke-linecap="round" /><circle cx="12" cy="16.3" r=".6" fill="currentColor" /></svg>
+                                @else
+                                    <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                @endif
+                            </span>
+                            <div class="flex-1">
+                                <h2 id="aksi-modal-title" class="text-dashboard-section-title font-semibold text-text-primary">{{ $aksiConfig['title'] }}</h2>
+                                <p class="mt-1 text-dashboard-body text-text-secondary">{{ $aksiConfig['subtitle'] }}</p>
+                            </div>
+                            <a href="{{ $detailUrlTanpaAksi }}" aria-label="Tutup" class="grid size-8 place-items-center rounded-full text-text-primary hover:bg-bg-muted">
+                                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke-linecap="round" /></svg>
+                            </a>
+                        </header>
+
+                        <form method="POST" action="{{ $aksiConfig['action'] }}" enctype="multipart/form-data" class="mt-5 space-y-4" data-aksi-form>
+                            @csrf
+                            @method('PATCH')
+
+                            @if ($errors->any() && ! $errors->has('status'))
+                                <div role="alert" class="rounded-lg bg-status-cancelled-bg px-4 py-3 text-dashboard-label text-status-cancelled-fg">
+                                    @foreach ($errors->all() as $error)
+                                        <p>{{ $error }}</p>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            @php
+                                $choices = match ($aksi) {
+                                    'tolak' => ['name' => 'tindakan', 'default' => 'upload_ulang', 'options' => [
+                                        'upload_ulang' => ['Tolak bukti, minta upload ulang', 'Status kembali ke Menunggu Pembayaran. Pelanggan mengunggah bukti baru.', 'retry'],
+                                        'batalkan' => ['Batalkan reservasi', 'Status jadi Dibatalkan dan slot dibuka lagi untuk pelanggan lain.', 'ban'],
+                                    ]],
+                                    'bayar' => ['name' => 'metode', 'default' => 'tunai', 'options' => [
+                                        'tunai' => ['Tunai di tempat', 'Pelanggan bayar langsung di kasir Hugo.', 'store'],
+                                        'transfer' => ['Transfer (bukti via WhatsApp)', 'Isi nama dan bank pengirim, upload bukti kalau ada.', 'check'],
+                                    ]],
+                                    'batal' => ['name' => 'dp', 'default' => 'dikembalikan', 'options' => [
+                                        'dikembalikan' => ['DP dikembalikan', 'Admin transfer balik DP ke pelanggan.', 'retry'],
+                                        'hangus' => ['DP hangus', 'DP tidak dikembalikan sesuai aturan pembatalan.', 'ban'],
+                                    ]],
+                                };
+                                $pilihanTerpilih = old($choices['name'], $choices['default']);
+                            @endphp
+
+                            <div class="space-y-2.5" role="radiogroup">
+                                @foreach ($choices['options'] as $value => [$judul, $keterangan, $ikon])
+                                    <label class="{{ $choiceCardClass }}">
+                                        <input type="radio" name="{{ $choices['name'] }}" value="{{ $value }}" @checked($pilihanTerpilih === $value) class="mt-0.5 size-5 shrink-0 cursor-pointer accent-bg-inverse">
+                                        <span>
+                                            <span class="flex items-center gap-2 font-semibold text-text-primary">
+                                                <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                                                    @switch($ikon)
+                                                        @case('retry')
+                                                            <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" stroke-linecap="round" stroke-linejoin="round" />
+                                                            @break
+                                                        @case('ban')
+                                                            <circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" stroke-linecap="round" />
+                                                            @break
+                                                        @case('store')
+                                                            <path d="M3 9.5 5 4h14l2 5.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-4 0 2.5 2.5 0 0 1-4 0 2.5 2.5 0 0 1-5 0Z" /><path d="M5 11.5V20h14v-8.5" />
+                                                            @break
+                                                        @default
+                                                            <circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round" />
+                                                    @endswitch
+                                                </svg>
+                                                {{ $judul }}
+                                            </span>
+                                            <span class="mt-1 block text-ui-caption text-text-secondary">{{ $keterangan }}</span>
+                                        </span>
+                                    </label>
+                                @endforeach
+                            </div>
+
+                            @if ($aksi === 'bayar')
+                                <div class="space-y-3" data-transfer-detail>
+                                    <p class="text-dashboard-label font-semibold text-text-primary">Detail transfer</p>
+                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label for="bayar-nama-pengirim" class="{{ $fieldLabelClass }}">Nama pengirim</label>
+                                            <div class="{{ $iconFieldClass }}">
+                                                <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" stroke-linecap="round" /></svg>
+                                                <input id="bayar-nama-pengirim" type="text" name="nama_pengirim" value="{{ old('nama_pengirim', $detail->nama_pemilik) }}" placeholder="Nama di rekening" class="{{ $iconInputClass }}">
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label for="bayar-bank-pengirim" class="{{ $fieldLabelClass }}">Bank pengirim</label>
+                                            <div class="{{ $iconFieldClass }}">
+                                                <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9.5 5 4h14l2 5.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-4 0 2.5 2.5 0 0 1-4 0 2.5 2.5 0 0 1-5 0Z" /><path d="M5 11.5V20h14v-8.5" /></svg>
+                                                <input id="bayar-bank-pengirim" type="text" name="bank_pengirim" value="{{ old('bank_pengirim') }}" placeholder="BCA / BRI / ..." class="{{ $iconInputClass }}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <label class="block cursor-pointer rounded-xl border-[1.5px] border-dashed border-border-strong px-4 py-5 text-dashboard-body text-text-primary hover:bg-bg-subtle">
+                                        <input type="file" name="bukti_bayar" accept="image/png,image/jpeg" class="sr-only" data-file-input>
+                                        <span data-file-label>+ Upload bukti transfer (opsional) &middot; foto/screenshot dari WhatsApp</span>
+                                    </label>
+                                    <p class="text-ui-caption text-text-tertiary">Pastikan nominal sesuai DP {{ $dpLabel }}. Bukti bisa ditambah belakangan.</p>
+                                </div>
+                            @else
+                                @php
+                                    $reasonField = $aksi === 'tolak' ? 'catatan' : 'alasan_batal';
+                                    $reasonChosen = old('alasan', old('alasan_kategori'));
+                                @endphp
+                                <fieldset>
+                                    <legend class="text-dashboard-label font-semibold text-text-primary">
+                                        Alasan {{ $aksi === 'tolak' ? 'penolakan' : 'pembatalan' }} <span class="text-status-cancelled-fg">*</span>
+                                    </legend>
+                                    <div class="mt-2 flex flex-wrap gap-2">
+                                        @foreach ($reasonTemplates as $reasonLabel => $reasonText)
+                                            <label class="{{ $reasonChipClass }}">
+                                                <input type="radio" name="{{ $aksi === 'tolak' ? 'alasan' : 'alasan_kategori' }}" value="{{ $reasonLabel }}" data-reason-template="{{ $reasonText }}" @checked($reasonChosen === $reasonLabel) class="sr-only">
+                                                {{ $reasonLabel }}
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    <label for="aksi-alasan" class="sr-only">Tulis alasan</label>
+                                    <textarea id="aksi-alasan" name="{{ $reasonField }}" required rows="3" placeholder="Tulis alasan untuk pelanggan" class="{{ $textareaClass }}" data-reason-text>{{ old($reasonField) }}</textarea>
+                                    <p class="mt-1.5 text-ui-caption text-text-tertiary">Wajib diisi. Alasan ini ikut dikirim ke pelanggan.</p>
+                                </fieldset>
+                            @endif
+
+                            <div class="flex justify-end gap-2 pt-1">
+                                <x-button variant="ghost" size="md" :href="$detailUrlTanpaAksi">{{ $aksiConfig['cancel'] }}</x-button>
+                                <x-button variant="primary" size="md" type="submit">{{ $aksiConfig['submit'] }}</x-button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+
+                <script>
+                    (() => {
+                        const form = document.querySelector('[data-aksi-form]');
+                        const reasonText = form.querySelector('[data-reason-text]');
+                        const templates = [...form.querySelectorAll('[data-reason-template]')].map((input) => input.dataset.reasonTemplate);
+
+                        form.querySelectorAll('[data-reason-template]').forEach((input) => {
+                            input.addEventListener('change', () => {
+                                if (reasonText.value.trim() === '' || templates.includes(reasonText.value.trim())) {
+                                    reasonText.value = input.dataset.reasonTemplate;
+                                }
+
+                                reasonText.focus();
+                            });
+                        });
+
+                        const transferDetail = form.querySelector('[data-transfer-detail]');
+
+                        if (transferDetail) {
+                            const syncTransferDetail = () => {
+                                transferDetail.hidden = form.querySelector('input[name="metode"]:checked')?.value !== 'transfer';
+                            };
+
+                            form.querySelectorAll('input[name="metode"]').forEach((input) => input.addEventListener('change', syncTransferDetail));
+                            syncTransferDetail();
+
+                            const fileInput = form.querySelector('[data-file-input]');
+                            fileInput.addEventListener('change', () => {
+                                if (fileInput.files.length > 0) {
+                                    form.querySelector('[data-file-label]').textContent = fileInput.files[0].name;
+                                }
+                            });
+                        }
+                    })();
+                </script>
+            @endif
         @endif
 
         {{-- ================= MODAL REKAP DATA ================= --}}
