@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\GaleriController;
+use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\PengaturanController;
 use App\Models\Gallery;
 use App\Models\Setting;
@@ -41,4 +42,15 @@ Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () 
     Route::put('/profil', [PengaturanController::class, 'updateProfile'])->name('profile');
     Route::put('/pembayaran', [PengaturanController::class, 'updatePayment'])->name('payment');
     Route::put('/password', [PengaturanController::class, 'updatePassword'])->name('password');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Daffa — Modul 3: Jadwal & Kuota, Pemesanan Grooming
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
+    Route::get('/', [JadwalController::class, 'index'])->name('index');
+    Route::put('/settings', [JadwalController::class, 'updateSettings'])->name('settings.update');
 });
