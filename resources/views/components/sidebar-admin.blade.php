@@ -6,12 +6,16 @@
 ])
 
 @php
-    $resolvedActiveItem = request()->routeIs('admin.pelanggan.*') ? 'Pelanggan' : $activeItem;
+    $resolvedActiveItem = match (true) {
+        request()->routeIs('admin.dashboard') => 'Beranda',
+        request()->routeIs('admin.pelanggan.*') => 'Pelanggan',
+        default => $activeItem,
+    };
 
     $sections = [
         [
             'items' => [
-                ['label' => 'Beranda', 'icon' => 'house.svg', 'href' => '#'],
+                ['label' => 'Beranda', 'icon' => 'house.svg', 'href' => route('admin.dashboard')],
                 ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => (string) \App\Models\Reservation::whereIn('status', ['menunggu_pembayaran', 'menunggu_verifikasi'])->count(), 'href' => route('admin.reservasi.index')],
                 ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg', 'href' => route('admin.jadwal.index')],
                 ['label' => 'Health Report', 'icon' => 'clipboard-text.svg', 'href' => '#'],

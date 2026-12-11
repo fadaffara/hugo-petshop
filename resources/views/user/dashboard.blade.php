@@ -29,6 +29,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Beranda &mdash; Hugo Petshop</title>
+    <x-favicon />
 
     {{-- Google Fonts (Outfit) & Fontshare (Cabinet Grotesk) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
