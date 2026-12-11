@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator as ValidationValidator;
 
 class JadwalController extends Controller
@@ -27,7 +28,16 @@ class JadwalController extends Controller
     /**
      * Modal server-side yang bisa dibuka lewat ?modal=.
      */
-    public const MODALS = ['atur-kuota', 'tutup-tanggal', 'slot'];
+    public const MODALS = ['atur-kuota', 'atur-kapasitas', 'tutup-tanggal', 'slot'];
+
+    /**
+     * Pilihan "Berlaku untuk" pada modal Tutup tanggal, nilainya = schedule_closures.layanan.
+     */
+    public const CLOSURE_SCOPES = [
+        'grooming' => 'Grooming saja',
+        'pet_hotel' => 'Pet Hotel saja',
+        'both' => 'Keduanya',
+    ];
 
     /**
      * Singkatan hari untuk kepala kolom matriks, kunci mengikuti Carbon::dayOfWeek.
@@ -80,9 +90,6 @@ class JadwalController extends Controller
 
         return view('admin.jadwal.index', [
             'setting' => $setting,
-            'closures' => $closures,
-            'editingClosure' => $closures->firstWhere('id', $request->integer('edit')),
-            'affectedReservations' => $this->affectedReservations($closures),
             'tab' => $tab,
             'pageQuery' => $pageQuery,
             'weekRangeLabel' => $this->weekRangeLabel($weekStart, $weekEnd),
@@ -95,88 +102,44 @@ class JadwalController extends Controller
                 'hari_ini' => $day->isToday(),
             ])->all(),
             'rows' => $rows,
-            'defaultQuotaLabel' => $tab === 'grooming'
-                ? $setting->kuota_grooming_per_jam.' hewan / jam'
-                : ($setting->kapasitas_kucing + $setting->kapasitas_anjing).' hewan / hari',
             'modal' => $modal === 'slot' && $selectedSlot === null ? null : $modal,
             'selectedSlot' => $selectedSlot,
-            'selectedSlotClosure' => $selectedSlot === null ? null : $this->closureForSlot($weekClosures, $selectedSlot),
             'selectedDayClosure' => $selectedSlot === null ? null : $this->fullDayClosureFor($weekClosures, $selectedSlot['tanggal'], $selectedSlot['layanan']),
+            'selectedReservations' => $selectedSlot === null ? collect() : $this->reservationsForSlot($selectedSlot),
         ]);
     }
 
     /**
-     * Perbarui kuota grooming, durasi slot, jam operasional & istirahat, serta kapasitas kandang.
+     * Perbarui seluruh pengaturan jadwal sekaligus (grooming & pet hotel), dipakai klien API.
      */
     public function updateSettings(Request $request): RedirectResponse|JsonResponse
     {
-        $dayKeys = array_keys(ScheduleSetting::HARI);
+        $validated = $request->validate(
+            $this->groomingSettingRules() + $this->petHotelSettingRules(),
+            $this->settingMessages(),
+        );
 
-        $validated = $request->validate([
-            'kuota_grooming_per_jam' => ['required', 'integer', 'min:1', 'max:50'],
-            'durasi_slot_menit' => ['required', 'integer', Rule::in([30, 45, 60, 90, 120])],
-            'hari' => ['required', 'array', 'required_array_keys:'.implode(',', $dayKeys)],
-            'hari.*.buka' => ['nullable', 'boolean'],
-            'hari.*.mulai' => ['required', 'date_format:H:i'],
-            'hari.*.selesai' => ['required', 'date_format:H:i', 'after:hari.*.mulai'],
-            'istirahat_mulai' => ['nullable', 'required_with:istirahat_selesai', 'date_format:H:i'],
-            'istirahat_selesai' => ['nullable', 'required_with:istirahat_mulai', 'date_format:H:i', 'after:istirahat_mulai'],
-            'last_slot_weekday' => ['required', 'date_format:H:i'],
-            'last_slot_sunday' => ['required', 'date_format:H:i'],
-            'kapasitas_kucing' => ['required', 'integer', 'min:0', 'max:200'],
-            'kapasitas_anjing' => ['required', 'integer', 'min:0', 'max:200'],
-            'checkin_mulai' => ['required', 'date_format:H:i'],
-            'checkout_batas' => ['required', 'date_format:H:i'],
-        ], [
-            'kuota_grooming_per_jam.required' => 'Kuota grooming per jam wajib diisi.',
-            'kuota_grooming_per_jam.min' => 'Kuota grooming per jam minimal 1.',
-            'durasi_slot_menit.in' => 'Durasi slot harus 30, 45, 60, 90, atau 120 menit.',
-            'hari.required_array_keys' => 'Jam operasional ketujuh hari wajib diisi.',
-            'hari.*.mulai.date_format' => 'Format jam buka harus JJ:MM.',
-            'hari.*.selesai.date_format' => 'Format jam tutup harus JJ:MM.',
-            'hari.*.selesai.after' => 'Jam tutup harus setelah jam buka.',
-            'istirahat_mulai.required_with' => 'Isi jam mulai istirahat.',
-            'istirahat_selesai.required_with' => 'Isi jam selesai istirahat.',
-            'istirahat_selesai.after' => 'Jam selesai istirahat harus setelah jam mulai.',
-            'kapasitas_kucing.required' => 'Kapasitas kandang kucing wajib diisi.',
-            'kapasitas_anjing.required' => 'Kapasitas kandang anjing wajib diisi.',
-        ]);
+        return $this->saveSettings($request, $this->groomingSettingAttributes($validated) + $this->petHotelSettingAttributes($validated));
+    }
 
-        $openingHours = [];
+    /**
+     * Modal "Atur kuota & jam buka": kuota per jam, durasi slot, jam buka per hari, istirahat, reservasi terakhir.
+     */
+    public function updateGroomingSettings(Request $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate($this->groomingSettingRules(), $this->settingMessages());
 
-        foreach ($dayKeys as $dayOfWeek) {
-            $day = $validated['hari'][$dayOfWeek];
+        return $this->saveSettings($request, $this->groomingSettingAttributes($validated));
+    }
 
-            $openingHours[(string) $dayOfWeek] = [
-                'buka' => (bool) ($day['buka'] ?? false),
-                'mulai' => $day['mulai'],
-                'selesai' => $day['selesai'],
-            ];
-        }
+    /**
+     * Modal "Atur kapasitas Pet Hotel": jumlah kandang kucing / anjing dan jam check-in / check-out.
+     */
+    public function updatePetHotelSettings(Request $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate($this->petHotelSettingRules(), $this->settingMessages());
 
-        $setting = ScheduleSetting::current();
-        $setting->update([
-            'kuota_grooming_per_jam' => $validated['kuota_grooming_per_jam'],
-            'durasi_slot_menit' => $validated['durasi_slot_menit'],
-            'jam_buka' => $openingHours,
-            'istirahat_mulai' => $validated['istirahat_mulai'] ?? null,
-            'istirahat_selesai' => $validated['istirahat_selesai'] ?? null,
-            'last_slot_weekday' => $validated['last_slot_weekday'],
-            'last_slot_sunday' => $validated['last_slot_sunday'],
-            'kapasitas_kucing' => $validated['kapasitas_kucing'],
-            'kapasitas_anjing' => $validated['kapasitas_anjing'],
-            'checkin_mulai' => $validated['checkin_mulai'],
-            'checkout_batas' => $validated['checkout_batas'],
-        ]);
-
-        if ($request->wantsJson() || $request->is('api/*')) {
-            return response()->json([
-                'message' => 'Pengaturan jadwal berhasil diperbarui.',
-                'data' => $setting,
-            ]);
-        }
-
-        return $this->redirectToIndex($request)->with('success', 'Pengaturan jadwal berhasil diperbarui.');
+        return $this->saveSettings($request, $this->petHotelSettingAttributes($validated));
     }
 
     /**
@@ -194,6 +157,138 @@ class JadwalController extends Controller
         }
 
         return $this->redirectToIndex($request)->with('success', 'Penutupan jadwal berhasil ditambahkan.');
+    }
+
+    /**
+     * Modal "Tutup tanggal": tutup satu tanggal penuh untuk Grooming saja, Pet Hotel saja, atau keduanya.
+     */
+    public function storeDateClosure(Request $request): RedirectResponse|JsonResponse
+    {
+        $request->validate([
+            'berlaku_untuk' => ['required', Rule::in(array_keys(self::CLOSURE_SCOPES))],
+        ], [
+            'berlaku_untuk.required' => 'Pilih layanan yang ditutup.',
+            'berlaku_untuk.in' => 'Pilihan harus Grooming saja, Pet Hotel saja, atau Keduanya.',
+        ]);
+
+        $request->merge([
+            'layanan' => $request->input('berlaku_untuk'),
+            'jam' => null,
+            'jenis_hewan' => null,
+            'kuota' => null,
+            'tutup' => true,
+        ]);
+
+        $closure = ScheduleClosure::create($this->validateClosure($request));
+
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json([
+                'message' => 'Tanggal berhasil ditutup.',
+                'data' => $closure,
+            ], 201);
+        }
+
+        return $this->redirectToIndex($request)->with('success', 'Tanggal berhasil ditutup.');
+    }
+
+    /**
+     * Popover "Ubah slot": ganti kuota satu slot jam grooming / kapasitas satu jenis kandang,
+     * atau tutup / buka kembali slot tersebut. Kuota sama dengan bawaan dan slot buka = override dihapus.
+     */
+    public function updateSlot(Request $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'layanan' => ['required', Rule::in(['grooming', 'pet_hotel'])],
+            'jam' => ['nullable', 'required_if:layanan,grooming', 'prohibited_unless:layanan,grooming', 'date_format:H:i'],
+            'jenis_hewan' => ['nullable', 'required_if:layanan,pet_hotel', 'prohibited_unless:layanan,pet_hotel', Rule::in(['kucing', 'anjing'])],
+            'kuota' => ['required', 'integer', 'min:0', 'max:200'],
+            'tutup' => ['nullable', 'boolean'],
+        ], [
+            'tanggal.required' => 'Tanggal wajib diisi.',
+            'tanggal.date_format' => 'Format tanggal harus TTTT-BB-HH.',
+            'tanggal.after_or_equal' => 'Slot yang sudah lewat tidak bisa diubah.',
+            'jam.required_if' => 'Jam slot grooming wajib diisi.',
+            'jam.date_format' => 'Format jam harus JJ:MM.',
+            'jenis_hewan.required_if' => 'Jenis kandang wajib diisi.',
+            'kuota.required' => 'Kuota wajib diisi.',
+            'kuota.min' => 'Kuota tidak boleh negatif.',
+        ]);
+
+        $setting = ScheduleSetting::current();
+        $date = Carbon::createFromFormat('!Y-m-d', $validated['tanggal']);
+        $service = $validated['layanan'];
+        $time = $validated['jam'] ?? null;
+        $animal = $validated['jenis_hewan'] ?? null;
+
+        $isDayClosed = ScheduleClosure::query()
+            ->whereDate('tanggal', $date->toDateString())
+            ->whereIn('layanan', [$service, 'both'])
+            ->whereNull('jam')
+            ->whereNull('jenis_hewan')
+            ->where('tutup', true)
+            ->exists();
+
+        if ($isDayClosed) {
+            throw ValidationException::withMessages(['tanggal' => 'Tanggal ini ditutup penuh. Buka kembali tanggalnya terlebih dahulu.']);
+        }
+
+        if ($service === 'grooming') {
+            $slot = collect($setting->groomingAvailability($date)['slot'])->firstWhere('jam', $time);
+
+            if ($slot === null) {
+                throw ValidationException::withMessages(['jam' => 'Jam ini bukan slot grooming yang buka pada tanggal tersebut.']);
+            }
+
+            $booked = $slot['terisi'];
+            $defaultQuota = $setting->kuota_grooming_per_jam;
+        } else {
+            $booked = $this->petHotelStays($date->toDateString(), $date->toDateString())
+                ->filter(fn (Reservation $stay) => $stay->jenis_hewan === $animal && $this->isStayingOn($stay, $date->toDateString()))
+                ->count();
+            $defaultQuota = $animal === 'kucing' ? $setting->kapasitas_kucing : $setting->kapasitas_anjing;
+        }
+
+        $quota = (int) $validated['kuota'];
+
+        if ($quota < $booked) {
+            throw ValidationException::withMessages(['kuota' => "Kuota minimal {$booked}, sesuai yang sudah terisi."]);
+        }
+
+        $isClosed = $request->boolean('tutup');
+
+        $existing = ScheduleClosure::query()
+            ->whereDate('tanggal', $date->toDateString())
+            ->where('layanan', $service)
+            ->get()
+            ->first(fn (ScheduleClosure $closure) => ScheduleSetting::toHourMinute($closure->jam) === $time && $closure->jenis_hewan === $animal);
+
+        $closure = null;
+
+        if (! $isClosed && $quota === $defaultQuota) {
+            $existing?->delete();
+        } else {
+            $closure = $existing ?? new ScheduleClosure([
+                'tanggal' => $date->toDateString(),
+                'layanan' => $service,
+                'jam' => $time,
+                'jenis_hewan' => $animal,
+            ]);
+
+            $closure->fill([
+                'tutup' => $isClosed,
+                'kuota' => $quota === $defaultQuota ? null : $quota,
+            ])->save();
+        }
+
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json([
+                'message' => 'Slot berhasil diperbarui.',
+                'data' => $closure,
+            ]);
+        }
+
+        return $this->redirectToIndex($request)->with('success', 'Slot berhasil diperbarui.');
     }
 
     public function updateClosure(Request $request, ScheduleClosure $closure): RedirectResponse|JsonResponse
@@ -283,51 +378,6 @@ class JadwalController extends Controller
     }
 
     /**
-     * Reservasi aktif yang jatuh pada tanggal / slot / jenis kandang yang ditutup, dikelompokkan per penutupan.
-     *
-     * @param  Collection<int, ScheduleClosure>  $closures
-     * @return array<int, Collection<int, Reservation>>
-     */
-    private function affectedReservations(Collection $closures): array
-    {
-        if ($closures->isEmpty()) {
-            return [];
-        }
-
-        $reservations = Reservation::query()
-            ->with('service:id,category')
-            ->whereIn('status', [Reservation::MENUNGGU_PEMBAYARAN, Reservation::MENUNGGU_VERIFIKASI, Reservation::DISETUJUI])
-            ->whereDate('tanggal', '>=', $closures->min('tanggal'))
-            ->whereDate('tanggal', '<=', $closures->max('tanggal'))
-            ->orderBy('jam')
-            ->get();
-
-        $affected = [];
-
-        foreach ($closures as $closure) {
-            $affected[$closure->id] = $reservations
-                ->filter(fn (Reservation $reservation) => $reservation->tanggal->isSameDay($closure->tanggal)
-                    && in_array($closure->layanan, [$this->closureServiceFor($reservation), 'both'], true)
-                    && ($closure->jam === null || substr((string) $reservation->jam, 0, 5) === substr($closure->jam, 0, 5))
-                    && ($closure->jenis_hewan === null || $reservation->jenis_hewan === $closure->jenis_hewan))
-                ->values();
-        }
-
-        return $affected;
-    }
-
-    /**
-     * services.category memakai "pet-hotel", sedangkan schedule_closures.layanan memakai "pet_hotel".
-     */
-    private function closureServiceFor(Reservation $reservation): ?string
-    {
-        return match ($reservation->service?->category) {
-            'pet-hotel' => 'pet_hotel',
-            default => $reservation->service?->category,
-        };
-    }
-
-    /**
      * Cari penutupan yang bentrok: sel yang sama persis, atau tanggal penuh yang sudah
      * ditutup untuk layanan yang sama / "both".
      *
@@ -369,6 +419,124 @@ class JadwalController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * @return array<string, list<mixed>>
+     */
+    private function groomingSettingRules(): array
+    {
+        $dayKeys = array_keys(ScheduleSetting::HARI);
+
+        return [
+            'kuota_grooming_per_jam' => ['required', 'integer', 'min:1', 'max:50'],
+            'durasi_slot_menit' => ['required', 'integer', Rule::in([30, 45, 60, 90, 120])],
+            'hari' => ['required', 'array', 'required_array_keys:'.implode(',', $dayKeys)],
+            'hari.*.buka' => ['nullable', 'boolean'],
+            'hari.*.mulai' => ['required', 'date_format:H:i'],
+            'hari.*.selesai' => ['required', 'date_format:H:i', 'after:hari.*.mulai'],
+            'istirahat_mulai' => ['nullable', 'required_with:istirahat_selesai', 'date_format:H:i'],
+            'istirahat_selesai' => ['nullable', 'required_with:istirahat_mulai', 'date_format:H:i', 'after:istirahat_mulai'],
+            'last_slot_weekday' => ['required', 'date_format:H:i'],
+            'last_slot_sunday' => ['required', 'date_format:H:i'],
+        ];
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private function petHotelSettingRules(): array
+    {
+        return [
+            'kapasitas_kucing' => ['required', 'integer', 'min:0', 'max:200'],
+            'kapasitas_anjing' => ['required', 'integer', 'min:0', 'max:200'],
+            'checkin_mulai' => ['required', 'date_format:H:i'],
+            'checkout_batas' => ['required', 'date_format:H:i'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function settingMessages(): array
+    {
+        return [
+            'kuota_grooming_per_jam.required' => 'Kuota grooming per jam wajib diisi.',
+            'kuota_grooming_per_jam.min' => 'Kuota grooming per jam minimal 1.',
+            'durasi_slot_menit.in' => 'Durasi slot harus 30, 45, 60, 90, atau 120 menit.',
+            'hari.required_array_keys' => 'Jam operasional ketujuh hari wajib diisi.',
+            'hari.*.mulai.date_format' => 'Format jam buka harus JJ:MM.',
+            'hari.*.selesai.date_format' => 'Format jam tutup harus JJ:MM.',
+            'hari.*.selesai.after' => 'Jam tutup harus setelah jam buka.',
+            'istirahat_mulai.required_with' => 'Isi jam mulai istirahat.',
+            'istirahat_selesai.required_with' => 'Isi jam selesai istirahat.',
+            'istirahat_selesai.after' => 'Jam selesai istirahat harus setelah jam mulai.',
+            'kapasitas_kucing.required' => 'Kapasitas kandang kucing wajib diisi.',
+            'kapasitas_anjing.required' => 'Kapasitas kandang anjing wajib diisi.',
+            'checkin_mulai.required' => 'Jam check-in mulai wajib diisi.',
+            'checkout_batas.required' => 'Batas jam check-out wajib diisi.',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function groomingSettingAttributes(array $validated): array
+    {
+        $openingHours = [];
+
+        foreach (array_keys(ScheduleSetting::HARI) as $dayOfWeek) {
+            $day = $validated['hari'][$dayOfWeek];
+
+            $openingHours[(string) $dayOfWeek] = [
+                'buka' => (bool) ($day['buka'] ?? false),
+                'mulai' => $day['mulai'],
+                'selesai' => $day['selesai'],
+            ];
+        }
+
+        return [
+            'kuota_grooming_per_jam' => $validated['kuota_grooming_per_jam'],
+            'durasi_slot_menit' => $validated['durasi_slot_menit'],
+            'jam_buka' => $openingHours,
+            'istirahat_mulai' => $validated['istirahat_mulai'] ?? null,
+            'istirahat_selesai' => $validated['istirahat_selesai'] ?? null,
+            'last_slot_weekday' => $validated['last_slot_weekday'],
+            'last_slot_sunday' => $validated['last_slot_sunday'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function petHotelSettingAttributes(array $validated): array
+    {
+        return [
+            'kapasitas_kucing' => $validated['kapasitas_kucing'],
+            'kapasitas_anjing' => $validated['kapasitas_anjing'],
+            'checkin_mulai' => $validated['checkin_mulai'],
+            'checkout_batas' => $validated['checkout_batas'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function saveSettings(Request $request, array $attributes): RedirectResponse|JsonResponse
+    {
+        $setting = ScheduleSetting::current();
+        $setting->update($attributes);
+
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json([
+                'message' => 'Pengaturan jadwal berhasil diperbarui.',
+                'data' => $setting,
+            ]);
+        }
+
+        return $this->redirectToIndex($request)->with('success', 'Pengaturan jadwal berhasil diperbarui.');
     }
 
     /**
@@ -491,17 +659,7 @@ class JadwalController extends Controller
      */
     private function petHotelRows(ScheduleSetting $setting, Collection $days, Collection $weekClosures, array $pageQuery): array
     {
-        $weekStart = $days->first()->toDateString();
-        $weekEnd = $days->last()->toDateString();
-
-        $stays = Reservation::query()
-            ->holdingQuota()
-            ->kategori('pet-hotel')
-            ->whereDate('tanggal', '<=', $weekEnd)
-            ->where(fn ($query) => $query
-                ->whereDate('tanggal_checkout', '>', $weekStart)
-                ->orWhere(fn ($query) => $query->whereNull('tanggal_checkout')->whereDate('tanggal', '>=', $weekStart)))
-            ->get(['id', 'tanggal', 'tanggal_checkout', 'jenis_hewan']);
+        $stays = $this->petHotelStays($days->first()->toDateString(), $days->last()->toDateString());
 
         $capacities = ['kucing' => $setting->kapasitas_kucing, 'anjing' => $setting->kapasitas_anjing];
         $rows = [];
@@ -509,7 +667,7 @@ class JadwalController extends Controller
         foreach ($capacities as $animal => $defaultCapacity) {
             $rows[] = [
                 'kunci' => $animal,
-                'label' => 'Kandang '.$animal,
+                'label' => ucfirst($animal),
                 'sel' => $days->map(function (CarbonInterface $day) use ($animal, $defaultCapacity, $stays, $weekClosures, $pageQuery): array {
                     $date = $day->toDateString();
                     $cageClosure = $weekClosures->first(fn (ScheduleClosure $closure) => $closure->tanggal->toDateString() === $date
@@ -519,11 +677,7 @@ class JadwalController extends Controller
 
                     $capacity = $cageClosure?->kuota ?? $defaultCapacity;
                     $occupied = $stays
-                        ->filter(fn (Reservation $stay) => $stay->jenis_hewan === $animal
-                            && $stay->tanggal->toDateString() <= $date
-                            && ($stay->tanggal_checkout === null
-                                ? $stay->tanggal->toDateString() === $date
-                                : $stay->tanggal_checkout->toDateString() > $date))
+                        ->filter(fn (Reservation $stay) => $stay->jenis_hewan === $animal && $this->isStayingOn($stay, $date))
                         ->count();
                     $remaining = max(0, $capacity - $occupied);
 
@@ -532,7 +686,7 @@ class JadwalController extends Controller
                         'tanggal' => $date,
                         'jam' => null,
                         'jenis_hewan' => $animal,
-                        'judul' => 'Kandang '.$animal,
+                        'judul' => ucfirst($animal),
                         'kapasitas' => $capacity,
                         'terisi' => $occupied,
                         'sisa' => $remaining,
@@ -579,20 +733,6 @@ class JadwalController extends Controller
     }
 
     /**
-     * Penutupan / override kuota khusus satu sel (slot jam grooming atau jenis kandang pet hotel).
-     *
-     * @param  Collection<int, ScheduleClosure>  $weekClosures
-     * @param  array<string, mixed>  $slot
-     */
-    private function closureForSlot(Collection $weekClosures, array $slot): ?ScheduleClosure
-    {
-        return $weekClosures->first(fn (ScheduleClosure $closure) => $closure->tanggal->toDateString() === $slot['tanggal']
-            && $closure->layanan === $slot['layanan']
-            && ScheduleSetting::toHourMinute($closure->jam) === $slot['jam']
-            && $closure->jenis_hewan === $slot['jenis_hewan']);
-    }
-
-    /**
      * Penutupan satu tanggal penuh untuk layanan tersebut (atau "both").
      *
      * @param  Collection<int, ScheduleClosure>  $weekClosures
@@ -602,5 +742,63 @@ class JadwalController extends Controller
         return $weekClosures->first(fn (ScheduleClosure $closure) => $closure->tanggal->toDateString() === $date
             && in_array($closure->layanan, [$service, 'both'], true)
             && $closure->isTutupTanggal());
+    }
+
+    /**
+     * Reservasi pet hotel yang memakai kandang di antara dua tanggal (menginap per malam).
+     *
+     * @return Collection<int, Reservation>
+     */
+    private function petHotelStays(string $start, string $end): Collection
+    {
+        return Reservation::query()
+            ->with('service:id,name')
+            ->holdingQuota()
+            ->kategori('pet-hotel')
+            ->whereDate('tanggal', '<=', $end)
+            ->where(fn ($query) => $query
+                ->whereDate('tanggal_checkout', '>', $start)
+                ->orWhere(fn ($query) => $query->whereNull('tanggal_checkout')->whereDate('tanggal', '>=', $start)))
+            ->orderBy('tanggal')
+            ->get();
+    }
+
+    /**
+     * Anabul menginap pada malam tanggal tersebut: sejak check-in sampai sebelum hari check-out.
+     */
+    private function isStayingOn(Reservation $stay, string $date): bool
+    {
+        if ($stay->tanggal->toDateString() > $date) {
+            return false;
+        }
+
+        return $stay->tanggal_checkout === null
+            ? $stay->tanggal->toDateString() === $date
+            : $stay->tanggal_checkout->toDateString() > $date;
+    }
+
+    /**
+     * Reservasi yang memakai kuota sel terpilih: slot jam grooming, atau kandang jenis tersebut malam itu.
+     *
+     * @param  array<string, mixed>  $slot
+     * @return Collection<int, Reservation>
+     */
+    private function reservationsForSlot(array $slot): Collection
+    {
+        if ($slot['layanan'] === 'pet_hotel') {
+            return $this->petHotelStays($slot['tanggal'], $slot['tanggal'])
+                ->filter(fn (Reservation $stay) => $stay->jenis_hewan === $slot['jenis_hewan'] && $this->isStayingOn($stay, $slot['tanggal']))
+                ->values();
+        }
+
+        return Reservation::query()
+            ->with('service:id,name')
+            ->holdingQuota()
+            ->kategori('grooming')
+            ->whereDate('tanggal', $slot['tanggal'])
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Reservation $reservation) => ScheduleSetting::toHourMinute($reservation->jam) === $slot['jam'])
+            ->values();
     }
 }

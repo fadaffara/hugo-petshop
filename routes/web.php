@@ -123,6 +123,10 @@ Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () 
 Route::middleware(['auth', 'role:admin'])->prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
     Route::get('/', [JadwalController::class, 'index'])->name('index');
     Route::put('/settings', [JadwalController::class, 'updateSettings'])->name('settings.update');
+    Route::put('/settings/grooming', [JadwalController::class, 'updateGroomingSettings'])->name('settings.grooming.update');
+    Route::put('/settings/pet-hotel', [JadwalController::class, 'updatePetHotelSettings'])->name('settings.pet-hotel.update');
+    Route::put('/slot', [JadwalController::class, 'updateSlot'])->name('slot.update');
+    Route::post('/closures/tanggal', [JadwalController::class, 'storeDateClosure'])->name('closures.dates.store');
     Route::post('/closures', [JadwalController::class, 'storeClosure'])->name('closures.store');
     Route::put('/closures/{closure}', [JadwalController::class, 'updateClosure'])->name('closures.update');
     Route::delete('/closures/{closure}', [JadwalController::class, 'destroyClosure'])->name('closures.destroy');

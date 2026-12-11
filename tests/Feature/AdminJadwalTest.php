@@ -234,7 +234,7 @@ function createJadwalReservation(Service $service, array $overrides = []): Reser
     ], $overrides));
 }
 
-test('schedule page renders the header actions, tabs, and week navigation without any javascript', function () {
+test('grooming tab renders its header, quota info, column, and legend without any javascript', function () {
     $this->travelTo(now()->setDate(2026, 11, 18)->setTime(8, 0));
 
     $week = ['tab' => 'grooming', 'week' => '2026-11-16'];
@@ -252,11 +252,28 @@ test('schedule page renders the header actions, tabs, and week navigation withou
         ->assertSee(e(route('admin.jadwal.index', ['tab' => 'grooming', 'week' => '2026-11-09'])), false)
         ->assertSee(e(route('admin.jadwal.index', ['tab' => 'grooming', 'week' => '2026-11-23'])), false)
         ->assertSee('Kuota default: 4 hewan / jam')
-        ->assertSeeInOrder(['SEN', '16', 'SEL', '17', 'MIN', '22'])
-        ->assertSee('Klik slot untuk ubah kuota atau menutupnya.')
+        ->assertSeeInOrder(['Jam', 'SEN', '16', 'SEL', '17', 'MIN', '22'])
+        ->assertSee('Klik slot untuk ubah kuota atau menutupnya. Slot yang menunggu pembayaran ikut dihitung sampai batas bayar habis.')
+        ->assertDontSee('Atur kapasitas')
         ->assertDontSee('data-modal=', false)
         ->assertDontSee('<script', false)
         ->assertDontSee('onclick', false);
+});
+
+test('pet hotel tab swaps the subtitle, primary action, capacity info, column, and legend', function () {
+    $this->travelTo(now()->setDate(2026, 11, 18)->setTime(8, 0));
+
+    $this->get(route('admin.jadwal.index', ['tab' => 'pet-hotel']))
+        ->assertOk()
+        ->assertSee('Atur kapasitas kandang dan tutup tanggal check-in')
+        ->assertSee('Atur kapasitas')
+        ->assertSee(e(route('admin.jadwal.index', ['tab' => 'pet-hotel', 'week' => '2026-11-16', 'modal' => 'atur-kapasitas'])), false)
+        ->assertSee('Kapasitas: kucing 18 kandang · anjing 8 kandang')
+        ->assertSeeInOrder(['Jenis', 'SEN', 'Kucing', 'Anjing'])
+        ->assertSee('Kandang dihitung per malam: check-in hari ini, check-out maks. 12.00 besok. Reservasi yang menunggu pembayaran ikut dihitung sampai batas bayar habis.')
+        ->assertDontSee('Atur Kuota')
+        ->assertDontSee('Kuota default:')
+        ->assertDontSee('<script', false);
 });
 
 test('grooming matrix shows available, full, and closed slots for the active week', function () {
@@ -292,7 +309,6 @@ test('grooming matrix shows available, full, and closed slots for the active wee
         ->assertSee('4 sisa')
         ->assertSee('0 / 4 terisi')
         ->assertSee('Ditutup admin')
-        ->assertSee('data-slot-status="tutup"', false)
         ->assertSee(e(route('admin.jadwal.index', [
             'tab' => 'grooming',
             'week' => '2026-11-16',
@@ -334,7 +350,6 @@ test('pet hotel tab counts overnight stays per day and per cage type', function 
 
     $response = $this->get(route('admin.jadwal.index', ['tab' => 'pet-hotel', 'week' => '2026-11-16']))
         ->assertOk()
-        ->assertSee('Kuota default: 26 hewan / hari')
         ->assertSee(e(route('admin.jadwal.index', [
             'tab' => 'pet-hotel',
             'week' => '2026-11-16',
@@ -352,132 +367,171 @@ test('pet hotel tab counts overnight stays per day and per cage type', function 
         ->and($cells['anjing']['2026-11-20'])->toMatchArray(['status' => 'tutup', 'catatan' => 'Ditutup admin']);
 });
 
-test('atur kuota modal shows the settings form with a link that closes it', function () {
+test('tutup tanggal modal is a compact form with three scope radio cards defaulting to both', function () {
     $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
 
-    $this->get(route('admin.jadwal.index', ['tab' => 'grooming', 'week' => '2026-11-16', 'modal' => 'atur-kuota']))
-        ->assertOk()
-        ->assertSee('data-modal="atur-kuota"', false)
-        ->assertSee('action="'.route('admin.jadwal.settings.update').'"', false)
-        ->assertSee('name="hari[0][mulai]"', false)
-        ->assertSee('name="kapasitas_kucing"', false)
-        ->assertSee('href="'.e(route('admin.jadwal.index', ['tab' => 'grooming', 'week' => '2026-11-16'])).'"', false)
-        ->assertDontSee('<script', false);
-});
-
-test('tutup tanggal modal shows the closure form and active closures with reopen buttons', function () {
-    ScheduleClosure::create([
-        'tanggal' => today()->addDay(),
-        'layanan' => 'grooming',
-        'jam' => '13:00',
-        'tutup' => true,
-        'alasan' => 'Groomer izin',
-    ]);
-
-    $this->get(route('admin.jadwal.index', ['modal' => 'tutup-tanggal']))
+    $html = $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'tutup-tanggal']))
         ->assertOk()
         ->assertSee('data-modal="tutup-tanggal"', false)
-        ->assertSee('action="'.route('admin.jadwal.closures.store').'"', false)
-        ->assertSee('Groomer izin')
-        ->assertSee('Jam 13.00')
-        ->assertSee('Buka kembali')
-        ->assertSee('action="'.route('admin.jadwal.closures.destroy', ScheduleClosure::query()->value('id')).'"', false);
+        ->assertSee('max-w-md', false)
+        ->assertSee('Pelanggan tidak bisa memilih tanggal ini')
+        ->assertSee('action="'.route('admin.jadwal.closures.dates.store').'"', false)
+        ->assertSee('type="date"', false)
+        ->assertSeeInOrder([
+            'Berlaku untuk',
+            'Grooming saja', 'Semua slot jam di tanggal ini ditutup.',
+            'Pet Hotel saja', 'Hanya check-in baru yang ditutup. Anabul yang sedang menginap tetap dirawat.',
+            'Keduanya', 'Grooming tutup dan tidak ada check-in baru.',
+        ])
+        ->assertSee('placeholder="Contoh: Libur operasional"', false)
+        ->assertSeeInOrder(['Batal', 'Tutup tanggal'])
+        ->assertSee('href="'.e(route('admin.jadwal.index', ['tab' => 'grooming', 'week' => '2026-11-16'])).'"', false)
+        ->assertDontSee('<script', false)
+        ->getContent();
+
+    expect(substr_count($html, 'name="berlaku_untuk"'))->toBe(3)
+        ->and($html)->toMatch('/value="both"\s+checked/')
+        ->and($html)->not->toMatch('/value="grooming"\s+checked/');
 });
 
-test('edit query parameter shows an inline edit form only for an existing closure', function () {
-    $closure = ScheduleClosure::create([
-        'tanggal' => today()->addDay(),
-        'layanan' => 'grooming',
-        'jam' => '10:00',
-        'tutup' => false,
-        'kuota' => 2,
-    ]);
-
-    $this->get(route('admin.jadwal.index', ['modal' => 'tutup-tanggal', 'edit' => $closure->id]))
-        ->assertOk()
-        ->assertSee('data-closure-form="edit-'.$closure->id.'"', false)
-        ->assertSee('action="'.route('admin.jadwal.closures.update', $closure).'"', false)
-        ->assertSee('Simpan perubahan');
-
-    $this->get(route('admin.jadwal.index', ['modal' => 'tutup-tanggal', 'edit' => 999]))
-        ->assertOk()
-        ->assertSee('data-closure-form="create"', false)
-        ->assertDontSee('data-closure-form="edit-', false);
-});
-
-test('slot modal offers a replacement quota and closing for a slot without overrides', function () {
+test('closing a date stores a full-day closure for the chosen scope and returns to the week', function (string $scope) {
     $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
 
-    $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-11-17', 'jam' => '10:00']))
-        ->assertOk()
-        ->assertSee('data-modal="slot"', false)
-        ->assertSee('Grooming · Jam 10.00')
-        ->assertSee('Kuota pengganti')
-        ->assertSee('data-closure-form="slot-kuota"', false)
-        ->assertSee('data-closure-form="slot-tutup"', false)
-        ->assertSee('action="'.route('admin.jadwal.closures.store').'"', false)
-        ->assertDontSee('Buka kembali slot');
-});
-
-test('slot modal for a closed slot offers to reopen it', function () {
-    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
-    $closure = ScheduleClosure::create(['tanggal' => '2026-11-17', 'layanan' => 'grooming', 'jam' => '10:00', 'tutup' => true]);
-
-    $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-11-17', 'jam' => '10:00']))
-        ->assertOk()
-        ->assertSee('Buka kembali slot')
-        ->assertSee('action="'.route('admin.jadwal.closures.update', $closure).'"', false)
-        ->assertSee('action="'.route('admin.jadwal.closures.destroy', $closure).'"', false)
-        ->assertDontSee('data-closure-form="slot-tutup"', false);
-});
-
-test('slot modal is not shown for a slot outside the active week', function () {
-    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
-
-    $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-12-01', 'jam' => '10:00']))
-        ->assertOk()
-        ->assertDontSee('data-modal=', false);
-});
-
-test('submitting a slot form saves the override and returns to the same tab and week', function () {
-    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
-
-    $this->post(route('admin.jadwal.closures.store'), [
-        'closure_form' => 'slot-kuota',
+    $this->post(route('admin.jadwal.closures.dates.store'), [
         'tanggal' => '2026-11-20',
-        'layanan' => 'pet_hotel',
-        'jam' => '',
-        'jenis_hewan' => 'kucing',
-        'tutup' => '0',
-        'kuota' => '5',
+        'berlaku_untuk' => $scope,
+        'alasan' => 'Libur operasional',
         'tab' => 'pet-hotel',
         'week' => '2026-11-16',
-    ])->assertRedirect(route('admin.jadwal.index', ['tab' => 'pet-hotel', 'week' => '2026-11-16']));
+    ])->assertRedirect(route('admin.jadwal.index', ['tab' => 'pet-hotel', 'week' => '2026-11-16']))
+        ->assertSessionHas('success', 'Tanggal berhasil ditutup.');
 
-    expect(ScheduleClosure::query()->sole())->kuota->toBe(5)->jenis_hewan->toBe('kucing');
+    $closure = ScheduleClosure::query()->sole();
 
-    $rows = $this->get(route('admin.jadwal.index', ['tab' => 'pet-hotel', 'week' => '2026-11-16']))->viewData('rows');
+    expect($closure->layanan)->toBe($scope)
+        ->and($closure->isTutupTanggal())->toBeTrue()
+        ->and($closure->kuota)->toBeNull()
+        ->and($closure->alasan)->toBe('Libur operasional');
+})->with(['grooming', 'pet_hotel', 'both']);
 
-    expect($rows[0]['sel'][4])->toMatchArray(['kapasitas' => 5, 'sisa' => 5]);
-});
+test('closing a date rejects a missing scope, a past date, and an already closed date', function (array $payload, string $errorField) {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+    ScheduleClosure::create(['tanggal' => '2026-11-21', 'layanan' => 'both', 'tutup' => true]);
 
-test('tutup tanggal modal lists active reservations affected by a closure', function () {
-    $service = Service::create(['name' => 'Mandi', 'category' => 'grooming', 'price' => 60000]);
-    $tomorrow = today()->addDay();
+    $this->postJson(route('admin.jadwal.closures.dates.store'), $payload + ['tanggal' => '2026-11-20', 'berlaku_untuk' => 'both'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($errorField);
 
-    createJadwalReservation($service, ['nama_hewan' => 'Momo', 'tanggal' => $tomorrow, 'status' => Reservation::MENUNGGU_PEMBAYARAN]);
-    createJadwalReservation($service, ['nama_hewan' => 'Kiko', 'tanggal' => $tomorrow, 'status' => Reservation::DIBATALKAN]);
-    ScheduleClosure::create(['tanggal' => $tomorrow, 'layanan' => 'both', 'tutup' => true]);
+    expect(ScheduleClosure::query()->count())->toBe(1);
+})->with([
+    'missing scope' => [['berlaku_untuk' => ''], 'berlaku_untuk'],
+    'unknown scope' => [['berlaku_untuk' => 'spa'], 'berlaku_untuk'],
+    'past date' => [['tanggal' => '2026-11-15'], 'tanggal'],
+    'already closed' => [['tanggal' => '2026-11-21', 'berlaku_untuk' => 'grooming'], 'tanggal'],
+]);
 
-    $this->get(route('admin.jadwal.index', ['modal' => 'tutup-tanggal']))
+test('tutup tanggal errors are shown inside the modal with the chosen scope and reason kept', function () {
+    $html = $this->followingRedirects()
+        ->from(route('admin.jadwal.index', ['modal' => 'tutup-tanggal']))
+        ->post(route('admin.jadwal.closures.dates.store'), [
+            'tanggal' => today()->subDay()->toDateString(),
+            'berlaku_untuk' => 'pet_hotel',
+            'alasan' => 'Renovasi kandang',
+        ])
         ->assertOk()
-        ->assertSee('1 reservasi aktif terdampak')
-        ->assertSee('Momo')
-        ->assertSee('Menunggu Pembayaran')
-        ->assertDontSee('Kiko');
+        ->assertSee('data-modal="tutup-tanggal"', false)
+        ->assertSee('Tanggal tidak boleh di masa lalu.')
+        ->assertSee('value="Renovasi kandang"', false)
+        ->getContent();
+
+    expect($html)->toMatch('/value="pet_hotel"\s+checked/')
+        ->and($html)->not->toMatch('/value="both"\s+checked/')
+        ->and(ScheduleClosure::query()->count())->toBe(0);
 });
 
-test('settings form submitted from the page saves unchecked days and shows a success message', function () {
+test('atur kuota modal shows grooming quota, duration, per-day switches, break, and last reservation', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+
+    $html = $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'atur-kuota']))
+        ->assertOk()
+        ->assertSee('data-modal="atur-kuota"', false)
+        ->assertSee('Atur kuota &amp; jam buka', false)
+        ->assertSee('Berlaku untuk jadwal ke depan')
+        ->assertSee('action="'.route('admin.jadwal.settings.grooming.update').'"', false)
+        ->assertSeeInOrder(['Kuota', 'Hewan per jam', 'Sesuaikan dengan jumlah groomer yang bertugas', 'Durasi per slot', 'Lama satu sesi layanan'])
+        ->assertSee('<option value="60" selected>60 menit</option>', false)
+        ->assertSeeInOrder(['Jam buka', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu', 'Jeda istirahat', 'Reservasi terakhir'])
+        ->assertSee('name="hari[0][selesai]" value="17:00"', false)
+        ->assertSee('name="hari[1][selesai]" value="20:00"', false)
+        ->assertSeeInOrder(['Batal', 'Simpan'])
+        ->assertDontSee('name="kapasitas_kucing"', false)
+        ->assertDontSee('<script', false)
+        ->getContent();
+
+    expect(substr_count($html, 'class="peer sr-only"'))->toBe(7);
+});
+
+test('atur kapasitas modal shows cage capacity and check-in / check-out times only', function () {
+    $this->get(route('admin.jadwal.index', ['tab' => 'pet-hotel', 'modal' => 'atur-kapasitas']))
+        ->assertOk()
+        ->assertSee('data-modal="atur-kapasitas"', false)
+        ->assertSee('Atur kapasitas Pet Hotel')
+        ->assertSee('Jumlah kandang = batas maksimal anabul per hari')
+        ->assertSee('action="'.route('admin.jadwal.settings.pet-hotel.update').'"', false)
+        ->assertSeeInOrder([
+            'Kapasitas kandang',
+            'Kandang kucing', 'Maksimal kucing yang menginap per malam',
+            'Kandang anjing', 'Maksimal anjing yang menginap per malam',
+            'Jam check-in &amp; check-out',
+            'Check-in mulai',
+            'Check-out paling lambat', 'besok',
+        ], false)
+        ->assertSee('name="kapasitas_kucing"', false)
+        ->assertDontSee('name="kuota_grooming_per_jam"', false);
+});
+
+test('grooming settings save only grooming fields and return to the week', function () {
+    $this->put(route('admin.jadwal.settings.grooming.update'), array_diff_key(
+        validScheduleSettingsPayload(['tab' => 'grooming', 'week' => '2026-11-16']),
+        array_flip(['kapasitas_kucing', 'kapasitas_anjing', 'checkin_mulai', 'checkout_batas']),
+    ))->assertRedirect(route('admin.jadwal.index', ['tab' => 'grooming', 'week' => '2026-11-16']))
+        ->assertSessionHas('success');
+
+    $setting = ScheduleSetting::query()->sole();
+
+    expect($setting->kuota_grooming_per_jam)->toBe(6)
+        ->and($setting->jam_buka['0']['buka'])->toBeFalse()
+        ->and($setting->kapasitas_kucing)->toBe(18);
+});
+
+test('pet hotel settings save only capacity and check-in / check-out times', function () {
+    $this->put(route('admin.jadwal.settings.pet-hotel.update'), [
+        'kapasitas_kucing' => 12,
+        'kapasitas_anjing' => 4,
+        'checkin_mulai' => '10:00',
+        'checkout_batas' => '11:00',
+    ])->assertRedirect(route('admin.jadwal.index'));
+
+    $setting = ScheduleSetting::query()->sole();
+
+    expect($setting->kapasitas_kucing)->toBe(12)
+        ->and($setting->kapasitas_anjing)->toBe(4)
+        ->and(substr($setting->checkout_batas, 0, 5))->toBe('11:00')
+        ->and($setting->kuota_grooming_per_jam)->toBe(4);
+});
+
+test('split settings forms reject invalid input', function (string $routeName, array $payload, string $errorField) {
+    $this->putJson(route($routeName), $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($errorField);
+})->with([
+    'grooming missing a day' => ['admin.jadwal.settings.grooming.update', ['hari' => [1 => ['buka' => true, 'mulai' => '09:00', 'selesai' => '17:00']]] + validScheduleSettingsPayload(), 'hari'],
+    'grooming quota zero' => ['admin.jadwal.settings.grooming.update', validScheduleSettingsPayload(['kuota_grooming_per_jam' => 0]), 'kuota_grooming_per_jam'],
+    'pet hotel negative capacity' => ['admin.jadwal.settings.pet-hotel.update', ['kapasitas_kucing' => -1, 'kapasitas_anjing' => 2, 'checkin_mulai' => '09:00', 'checkout_batas' => '12:00'], 'kapasitas_kucing'],
+    'pet hotel missing checkout' => ['admin.jadwal.settings.pet-hotel.update', ['kapasitas_kucing' => 1, 'kapasitas_anjing' => 2, 'checkin_mulai' => '09:00'], 'checkout_batas'],
+]);
+
+test('settings form submitted from the modal saves unchecked days and closes the modal', function () {
     $days = [];
 
     foreach (array_keys(ScheduleSetting::HARI) as $dayOfWeek) {
@@ -488,11 +542,10 @@ test('settings form submitted from the page saves unchecked days and shows a suc
 
     $this->followingRedirects()
         ->from(route('admin.jadwal.index', ['modal' => 'atur-kuota']))
-        ->put(route('admin.jadwal.settings.update'), validScheduleSettingsPayload([
+        ->put(route('admin.jadwal.settings.grooming.update'), validScheduleSettingsPayload([
             'kuota_grooming_per_jam' => '5',
             'durasi_slot_menit' => '60',
             'hari' => $days,
-            'kapasitas_kucing' => '15',
         ]))
         ->assertOk()
         ->assertSee('Pengaturan jadwal berhasil diperbarui.')
@@ -502,45 +555,172 @@ test('settings form submitted from the page saves unchecked days and shows a suc
     expect(ScheduleSetting::query()->sole()->jam_buka['0']['buka'])->toBeFalse();
 });
 
-test('closure form errors are shown inside the modal with the submitted values kept', function () {
-    $this->followingRedirects()
-        ->from(route('admin.jadwal.index', ['modal' => 'tutup-tanggal']))
-        ->post(route('admin.jadwal.closures.store'), [
-            'closure_form' => 'create',
-            'tanggal' => today()->addDay()->toDateString(),
-            'layanan' => 'grooming',
-            'jam' => '14:00',
-            'tutup' => '0',
-            'kuota' => '',
-            'alasan' => 'Setengah hari',
-        ])
+test('slot popover is a compact card that highlights the selected cell and lists its reservations', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+
+    $service = Service::create(['name' => 'Mandi Lengkap', 'category' => 'grooming', 'price' => 60000]);
+    createJadwalReservation($service, ['kode_booking' => 'GRM-261117-AB12', 'nama_hewan' => 'Momo', 'tanggal' => '2026-11-17', 'jam' => '11:00']);
+    createJadwalReservation($service, ['nama_hewan' => 'Kiko', 'tanggal' => '2026-11-17', 'jam' => '11:00', 'status' => Reservation::DIBATALKAN]);
+    createJadwalReservation($service, ['nama_hewan' => 'Luna', 'tanggal' => '2026-11-17', 'jam' => '13:00']);
+
+    $html = $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-11-17', 'jam' => '11:00']))
         ->assertOk()
-        ->assertSee('data-modal="tutup-tanggal"', false)
-        ->assertSee('Isi kuota bila slot tidak ditutup.')
-        ->assertSee('value="Setengah hari"', false);
+        ->assertSee('data-modal="slot"', false)
+        ->assertSee('max-w-sm', false)
+        ->assertSee('Selasa, 17 Nov · 11.00')
+        ->assertSee('1 dari 4 slot terisi')
+        ->assertSee('Kuota jam ini')
+        ->assertSee('Minimal 1, sesuai yang sudah terisi')
+        ->assertSee('Tutup slot ini')
+        ->assertSee('Pelanggan tidak bisa memilih jam ini')
+        ->assertSee('action="'.route('admin.jadwal.slot.update').'"', false)
+        ->assertSee('Reservasi di jam ini')
+        ->assertSee('Momo · Kucing')
+        ->assertSee('#GRM-261117-AB12')
+        ->assertSee('Mandi Lengkap')
+        ->assertSee('Disetujui')
+        ->assertDontSee('Kiko')
+        ->assertDontSee('Luna')
+        ->assertSee('Perubahan langsung tersimpan. Reservasi yang sudah masuk tidak terpengaruh.')
+        ->assertSee('form="slot-form"', false)
+        ->assertDontSee('<script', false)
+        ->getContent();
+
+    $selectedUrl = preg_quote(e(route('admin.jadwal.index', ['tab' => 'grooming', 'week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-11-17', 'jam' => '11:00'])), '/');
+
+    expect($html)->toMatch('/name="kuota"\s+value="4"\s+min="1"/')
+        ->and(substr_count($html, 'data-selected="true"'))->toBe(1)
+        ->and($html)->toMatch('/href="'.$selectedUrl.'"\s+data-slot-status="tersedia"\s+data-selected="true"/');
+});
+
+test('slot popover shows an empty state and a checked switch for a closed slot', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+    ScheduleClosure::create(['tanggal' => '2026-11-17', 'layanan' => 'grooming', 'jam' => '10:00', 'tutup' => true]);
+
+    $html = $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-11-17', 'jam' => '10:00']))
+        ->assertOk()
+        ->assertSee('Belum ada reservasi di slot ini')
+        ->getContent();
+
+    expect($html)->toMatch('/id="slot-tutup"[^>]*checked/s');
+});
+
+test('pet hotel popover uses the cage wording and lists the guests staying that night', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+
+    $service = Service::create(['name' => 'Kamar Standar', 'category' => 'pet-hotel', 'price' => 50000]);
+    createJadwalReservation($service, ['nama_hewan' => 'Oyen', 'tanggal' => '2026-11-17', 'tanggal_checkout' => '2026-11-19', 'jam' => null]);
+
+    $this->get(route('admin.jadwal.index', ['tab' => 'pet-hotel', 'week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-11-18', 'jenis' => 'kucing']))
+        ->assertOk()
+        ->assertSee('Rabu, 18 Nov · Kucing')
+        ->assertSee('1 dari 18 slot terisi')
+        ->assertSee('Kapasitas hari ini')
+        ->assertSee('Reservasi di hari ini')
+        ->assertSee('Oyen · Kucing')
+        ->assertSee('Kamar Standar');
+});
+
+test('slot popover on a fully closed date offers to reopen the date instead of editing the slot', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+    $closure = ScheduleClosure::create(['tanggal' => '2026-11-17', 'layanan' => 'both', 'tutup' => true, 'alasan' => 'Libur nasional']);
+
+    $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-11-17', 'jam' => '10:00']))
+        ->assertOk()
+        ->assertSee('Tanggal ini ditutup penuh (Libur nasional).')
+        ->assertSee('action="'.route('admin.jadwal.closures.destroy', $closure).'"', false)
+        ->assertDontSee('id="slot-form"', false)
+        ->assertDontSee('Perubahan langsung tersimpan.');
+});
+
+test('slot popover is not shown for a slot outside the active week', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+
+    $this->get(route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-12-01', 'jam' => '10:00']))
+        ->assertOk()
+        ->assertDontSee('data-modal=', false)
+        ->assertDontSee('data-selected="true"', false);
+});
+
+test('saving a slot stores a replacement quota or closes it and returns to the week', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+
+    $this->put(route('admin.jadwal.slot.update'), [
+        'tanggal' => '2026-11-17',
+        'layanan' => 'grooming',
+        'jam' => '10:00',
+        'kuota' => '2',
+        'tutup' => '0',
+        'tab' => 'grooming',
+        'week' => '2026-11-16',
+    ])->assertRedirect(route('admin.jadwal.index', ['tab' => 'grooming', 'week' => '2026-11-16']))
+        ->assertSessionHas('success', 'Slot berhasil diperbarui.');
+
+    expect(ScheduleClosure::query()->sole())->kuota->toBe(2)->tutup->toBeFalse();
+
+    $this->put(route('admin.jadwal.slot.update'), [
+        'tanggal' => '2026-11-17',
+        'layanan' => 'grooming',
+        'jam' => '10:00',
+        'kuota' => '2',
+        'tutup' => '1',
+    ])->assertRedirect(route('admin.jadwal.index'));
+
+    expect(ScheduleClosure::query()->sole())->kuota->toBe(2)->tutup->toBeTrue();
+});
+
+test('saving a slot back to the default quota while open removes its override', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+    ScheduleClosure::create(['tanggal' => '2026-11-18', 'layanan' => 'pet_hotel', 'jenis_hewan' => 'anjing', 'tutup' => true]);
+
+    $this->put(route('admin.jadwal.slot.update'), [
+        'tanggal' => '2026-11-18',
+        'layanan' => 'pet_hotel',
+        'jenis_hewan' => 'anjing',
+        'kuota' => '8',
+        'tutup' => '0',
+    ])->assertRedirect();
 
     expect(ScheduleClosure::query()->count())->toBe(0);
 });
 
-test('closure form submitted from the page creates a closure and lists it', function () {
-    $this->followingRedirects()
-        ->from(route('admin.jadwal.index', ['modal' => 'tutup-tanggal']))
-        ->post(route('admin.jadwal.closures.store'), [
-            'closure_form' => 'create',
-            'tanggal' => today()->addDays(2)->toDateString(),
-            'layanan' => 'pet_hotel',
-            'jam' => '',
-            'jenis_hewan' => 'anjing',
-            'tutup' => '1',
-            'kuota' => '',
-            'alasan' => 'Kandang disterilkan',
-        ])
-        ->assertOk()
-        ->assertSee('Penutupan jadwal berhasil ditambahkan.');
+test('saving a slot rejects quotas below the booked count, closed dates, and non-slot times', function (array $payload, string $errorField) {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
 
-    $this->get(route('admin.jadwal.index', ['modal' => 'tutup-tanggal']))
-        ->assertSee('Kandang anjing')
-        ->assertSee('Kandang disterilkan');
+    $service = Service::create(['name' => 'Mandi', 'category' => 'grooming', 'price' => 60000]);
+    createJadwalReservation($service, ['tanggal' => '2026-11-17', 'jam' => '10:00']);
+    createJadwalReservation($service, ['tanggal' => '2026-11-17', 'jam' => '10:00']);
+    ScheduleClosure::create(['tanggal' => '2026-11-19', 'layanan' => 'grooming', 'tutup' => true]);
+
+    $this->putJson(route('admin.jadwal.slot.update'), $payload + [
+        'tanggal' => '2026-11-17',
+        'layanan' => 'grooming',
+        'jam' => '10:00',
+        'kuota' => 3,
+    ])->assertUnprocessable()->assertJsonValidationErrors($errorField);
+
+    expect(ScheduleClosure::query()->count())->toBe(1);
+})->with([
+    'below booked' => [['kuota' => 1], 'kuota'],
+    'missing quota' => [['kuota' => ''], 'kuota'],
+    'past date' => [['tanggal' => '2026-11-15'], 'tanggal'],
+    'date closed' => [['tanggal' => '2026-11-19'], 'tanggal'],
+    'break time' => [['jam' => '12:00'], 'jam'],
+    'grooming without time' => [['jam' => ''], 'jam'],
+    'cage type on grooming' => [['jenis_hewan' => 'kucing'], 'jenis_hewan'],
+    'pet hotel without cage type' => [['layanan' => 'pet_hotel', 'jam' => ''], 'jenis_hewan'],
+]);
+
+test('slot popover errors keep the popover open', function () {
+    $this->travelTo(now()->setDate(2026, 11, 16)->setTime(8, 0));
+    $popoverUrl = route('admin.jadwal.index', ['week' => '2026-11-16', 'modal' => 'slot', 'tanggal' => '2026-11-17', 'jam' => '10:00']);
+
+    $this->followingRedirects()
+        ->from($popoverUrl)
+        ->put(route('admin.jadwal.slot.update'), ['tanggal' => '2026-11-17', 'layanan' => 'grooming', 'jam' => '10:00', 'kuota' => '-1'])
+        ->assertOk()
+        ->assertSee('data-modal="slot"', false)
+        ->assertSee('Kuota tidak boleh negatif.');
 });
 
 /**
@@ -551,6 +731,10 @@ function adminJadwalRoutes(): array
     return [
         'index' => ['get', fn () => route('admin.jadwal.index')],
         'update settings' => ['put', fn () => route('admin.jadwal.settings.update')],
+        'update grooming settings' => ['put', fn () => route('admin.jadwal.settings.grooming.update')],
+        'update pet hotel settings' => ['put', fn () => route('admin.jadwal.settings.pet-hotel.update')],
+        'update slot' => ['put', fn () => route('admin.jadwal.slot.update')],
+        'close a date' => ['post', fn () => route('admin.jadwal.closures.dates.store')],
         'store closure' => ['post', fn () => route('admin.jadwal.closures.store')],
         'update closure' => ['put', fn () => route('admin.jadwal.closures.update', ScheduleClosure::create(['tanggal' => today()->addDay(), 'layanan' => 'grooming', 'tutup' => true]))],
         'destroy closure' => ['delete', fn () => route('admin.jadwal.closures.destroy', ScheduleClosure::create(['tanggal' => today()->addDay(), 'layanan' => 'grooming', 'tutup' => true]))],
