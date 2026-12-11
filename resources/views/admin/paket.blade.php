@@ -47,6 +47,12 @@
                         </div>
                     @endif
 
+                    @if (session('error'))
+                        <div class="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-ui-label font-medium text-red-900">
+                            {{ session('error') }}
+                        </div>
+                    @endif
+
                     @if ($services->isEmpty())
                         <div class="rounded-2xl border border-dashed border-border-default bg-bg-surface p-10 text-center">
                             <p class="font-display text-dashboard-section-title font-bold text-text-primary">
@@ -190,7 +196,7 @@
                                             <form
                                                 method="POST"
                                                 action="{{ route('admin.paket.destroy', $service->id) }}"
-                                                onsubmit="return confirm('Yakin ingin menghapus paket ini?')"
+                                                onsubmit="return confirm('Yakin ingin menghapus paket {{ addslashes($service->name) }}? Tindakan ini tidak dapat dibatalkan.')"
                                             >
                                                 @csrf
                                                 @method('DELETE')
