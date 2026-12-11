@@ -5,9 +5,6 @@
 
     $manualBaseQuery = $manualForm ? array_filter([
         'modal' => 'tambah',
-        'tipe' => $manualForm['tipe'],
-        'user_id' => $manualForm['selectedUser']?->id,
-        'pet_id' => $manualForm['selectedPet']?->id,
         'sumber' => $manualForm['sumber'],
         'nama_pemilik' => $manualForm['nama_pemilik'],
         'no_hp_pemilik' => $manualForm['no_hp_pemilik'],
@@ -537,8 +534,6 @@
         @if ($modal === 'tambah' && $manualForm)
             @php
                 $isGrooming = $manualForm['layanan'] === \App\Models\Reservation::LAYANAN_GROOMING;
-                $petLocked = $manualForm['selectedPet'] !== null;
-                $petStateKeys = 'nama_hewan,jenis_hewan,berat_kg,ras,umur,jenis_kelamin';
                 $skriningFields = [
                     ['name' => 'kondisi_sehat', 'label' => 'Kondisi sehat', 'default' => '1'],
                     ['name' => 'vaksin_valid', 'label' => 'Vaksin (≤ 1 tahun)', 'default' => '1'],
@@ -577,9 +572,6 @@
                     {{-- Form simpan; field-nya tersebar di bawah lewat atribut form="manual-store-form" --}}
                     <form id="manual-store-form" method="POST" action="{{ route('admin.reservasi.store') }}" enctype="multipart/form-data">
                         @csrf
-                        <input type="hidden" name="tipe_pelanggan" value="{{ $manualForm['tipe'] }}">
-                        <input type="hidden" name="user_id" value="{{ $manualForm['selectedUser']?->id }}">
-                        <input type="hidden" name="pet_id" value="{{ $manualForm['selectedPet']?->id }}">
                         <input type="hidden" name="sumber" value="{{ $manualForm['sumber'] }}">
                         <input type="hidden" name="jenis_layanan" value="{{ $manualForm['layanan'] }}">
                         <input type="hidden" name="service_id" value="{{ $manualForm['selectedServiceId'] }}">
@@ -620,44 +612,7 @@
 
                         {{-- Pelanggan --}}
                         <section class="space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h3 class="{{ $eyebrowClass }}">Pelanggan</h3>
-                                <div class="inline-flex rounded-pill bg-bg-muted p-0.5 text-ui-caption font-semibold">
-                                    <a
-                                        href="{{ $manualUrl(['tipe' => 'walkin', 'user_id' => null, 'pet_id' => null]) }}"
-                                        @class(['rounded-pill px-3 py-1', 'bg-bg-surface text-text-primary shadow-sm' => $manualForm['tipe'] === 'walkin', 'text-text-secondary' => $manualForm['tipe'] !== 'walkin'])
-                                    >Tamu baru</a>
-                                    <a
-                                        href="{{ $manualUrl(['tipe' => 'terdaftar']) }}"
-                                        @class(['rounded-pill px-3 py-1', 'bg-bg-surface text-text-primary shadow-sm' => $manualForm['tipe'] === 'terdaftar', 'text-text-secondary' => $manualForm['tipe'] !== 'terdaftar'])
-                                    >Pelanggan terdaftar</a>
-                                </div>
-                            </div>
-
-                            @if ($manualForm['tipe'] === 'terdaftar')
-                                <form method="GET" action="{{ route('admin.reservasi.index') }}" class="flex items-end gap-2">
-                                    @foreach ($manualBaseQuery as $qk => $qv)
-                                        @if (! in_array($qk, ['user_id', 'pet_id'], true))
-                                            <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
-                                        @endif
-                                    @endforeach
-
-                                    <div class="min-w-0 flex-1">
-                                        <label for="select-user-id" class="{{ $fieldLabelClass }}">Akun pelanggan</label>
-                                        <select id="select-user-id" name="user_id" onchange="this.form.requestSubmit()" class="{{ $plainInputClass }} cursor-pointer">
-                                            <option value="">Pilih akun pelanggan</option>
-                                            @foreach ($manualForm['customers'] as $cust)
-                                                <option value="{{ $cust->id }}" @selected($manualForm['selectedUser']?->id === $cust->id)>
-                                                    {{ $cust->name }} ({{ $cust->phone ?: $cust->email }})
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <noscript>
-                                        <button type="submit" class="{{ $pillActiveClass }} h-12">Muat</button>
-                                    </noscript>
-                                </form>
-                            @endif
+                            <h3 class="{{ $eyebrowClass }}">Pelanggan</h3>
 
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div>
@@ -667,7 +622,7 @@
                                             <circle cx="12" cy="8" r="4" />
                                             <path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" stroke-linecap="round" />
                                         </svg>
-                                        <input id="post-nama-pemilik" form="manual-store-form" type="text" name="nama_pemilik" value="{{ old('nama_pemilik', $manualForm['nama_pemilik']) }}" @readonly($manualForm['selectedUser'] !== null) required placeholder="Nama pelanggan" class="{{ $iconInputClass }}">
+                                        <input id="post-nama-pemilik" form="manual-store-form" type="text" name="nama_pemilik" value="{{ old('nama_pemilik', $manualForm['nama_pemilik']) }}" required placeholder="Nama pelanggan" class="{{ $iconInputClass }}">
                                     </div>
                                 </div>
                                 <div>
@@ -686,7 +641,7 @@
                                             <rect x="3" y="5" width="18" height="14" rx="2" />
                                             <path d="m3.5 6 8.5 7 8.5-7" stroke-linejoin="round" />
                                         </svg>
-                                        <input id="post-email-pemilik" form="manual-store-form" type="email" name="email_pemilik" value="{{ old('email_pemilik', $manualForm['email_pemilik']) }}" @readonly($manualForm['selectedUser'] !== null) placeholder="Kirim report" class="{{ $iconInputClass }}">
+                                        <input id="post-email-pemilik" form="manual-store-form" type="email" name="email_pemilik" value="{{ old('email_pemilik', $manualForm['email_pemilik']) }}" placeholder="Kirim report" class="{{ $iconInputClass }}">
                                     </div>
                                 </div>
                             </div>
@@ -696,38 +651,12 @@
                         <section class="space-y-3">
                             <h3 class="{{ $eyebrowClass }}">Hewan</h3>
 
-                            @if ($manualForm['selectedUser'] && $manualForm['selectedUser']->pets->isNotEmpty())
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach ($manualForm['selectedUser']->pets as $pet)
-                                        <a
-                                            href="{{ $manualUrl(['pet_id' => $pet->id, 'jenis_hewan' => strtolower($pet->species), 'berat_kg' => $pet->weight_kg]) }}"
-                                            data-keep-state="{{ $petStateKeys }}"
-                                            class="{{ $manualForm['selectedPet']?->id === $pet->id ? $pillActiveClass : $pillIdleClass }}"
-                                        >
-                                            {{ $pet->name }} &middot; {{ $pet->species }}
-                                        </a>
-                                    @endforeach
-                                    <a
-                                        href="{{ $manualUrl(['pet_id' => null]) }}"
-                                        data-keep-state="{{ $petStateKeys }}"
-                                        class="{{ ! $petLocked ? $pillActiveClass : $pillIdleClass }}"
-                                    >
-                                        + Anabul baru
-                                    </a>
-                                </div>
-                            @endif
-
-                            @if ($petLocked)
-                                <input type="hidden" form="manual-store-form" name="jenis_hewan" value="{{ $manualForm['jenis_hewan'] }}">
-                                <input type="hidden" form="manual-store-form" name="jenis_kelamin" value="{{ $manualForm['jenis_kelamin'] }}">
-                            @endif
-
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                                 <div>
                                     <label for="post-nama-hewan" class="{{ $fieldLabelClass }}">Nama hewan</label>
                                     <div class="{{ $iconFieldClass }}">
                                         @include('admin.reservasi.partials.icon-paw')
-                                        <input id="post-nama-hewan" form="manual-store-form" type="text" name="nama_hewan" value="{{ old('nama_hewan', $manualForm['nama_hewan']) }}" @readonly($petLocked) required placeholder="Momo" class="{{ $iconInputClass }}">
+                                        <input id="post-nama-hewan" form="manual-store-form" type="text" name="nama_hewan" value="{{ old('nama_hewan', $manualForm['nama_hewan']) }}" required placeholder="Momo" class="{{ $iconInputClass }}">
                                     </div>
                                 </div>
                                 <div>
@@ -736,13 +665,13 @@
                                         <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                                             <path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0Zm14 0-3 7a3 3 0 0 0 6 0Z" stroke-linecap="round" stroke-linejoin="round" />
                                         </svg>
-                                        <input id="post-berat-kg" form="manual-store-form" type="number" step="0.1" min="0.1" name="berat_kg" value="{{ old('berat_kg', $manualForm['berat_kg']) }}" @readonly($petLocked) required class="{{ $iconInputClass }}">
+                                        <input id="post-berat-kg" form="manual-store-form" type="number" step="0.1" min="0.1" name="berat_kg" value="{{ old('berat_kg', $manualForm['berat_kg']) }}" required class="{{ $iconInputClass }}">
                                     </div>
                                 </div>
                                 <div class="flex h-12 items-center gap-2" role="radiogroup" aria-label="Jenis hewan">
                                     @foreach (['anjing' => 'Anjing', 'kucing' => 'Kucing'] as $jenisValue => $jenisLabel)
                                         <label class="{{ $radioPillClass }}">
-                                            <input type="radio" form="manual-store-form" name="jenis_hewan" value="{{ $jenisValue }}" class="sr-only" @checked(old('jenis_hewan', $manualForm['jenis_hewan']) === $jenisValue) @disabled($petLocked)>
+                                            <input type="radio" form="manual-store-form" name="jenis_hewan" value="{{ $jenisValue }}" class="sr-only" @checked(old('jenis_hewan', $manualForm['jenis_hewan']) === $jenisValue)>
                                             {{ $jenisLabel }}
                                         </label>
                                     @endforeach
@@ -754,7 +683,7 @@
                                     <label for="post-ras" class="{{ $fieldLabelClass }}">Ras</label>
                                     <div class="{{ $iconFieldClass }}">
                                         @include('admin.reservasi.partials.icon-paw')
-                                        <input id="post-ras" form="manual-store-form" type="text" name="ras" value="{{ old('ras', $manualForm['ras']) }}" @readonly($petLocked) placeholder="Domestik" class="{{ $iconInputClass }}">
+                                        <input id="post-ras" form="manual-store-form" type="text" name="ras" value="{{ old('ras', $manualForm['ras']) }}" placeholder="Domestik" class="{{ $iconInputClass }}">
                                     </div>
                                 </div>
                                 <div>
@@ -764,13 +693,13 @@
                                             <rect x="3" y="4" width="18" height="17" rx="2.5" />
                                             <path d="M16 2v4M8 2v4M3 10h18" />
                                         </svg>
-                                        <input id="post-umur" form="manual-store-form" type="text" name="umur" value="{{ old('umur', $manualForm['umur']) }}" @readonly($petLocked) placeholder="2 tahun 0 bulan" class="{{ $iconInputClass }}">
+                                        <input id="post-umur" form="manual-store-form" type="text" name="umur" value="{{ old('umur', $manualForm['umur']) }}" placeholder="2 tahun 0 bulan" class="{{ $iconInputClass }}">
                                     </div>
                                 </div>
                                 <div class="flex h-12 items-center gap-2" role="radiogroup" aria-label="Jenis kelamin">
                                     @foreach (['jantan' => 'Jantan', 'betina' => 'Betina'] as $kelaminValue => $kelaminLabel)
                                         <label class="{{ $radioPillClass }}">
-                                            <input type="radio" form="manual-store-form" name="jenis_kelamin" value="{{ $kelaminValue }}" class="sr-only" @checked(old('jenis_kelamin', $manualForm['jenis_kelamin']) === $kelaminValue) @disabled($petLocked)>
+                                            <input type="radio" form="manual-store-form" name="jenis_kelamin" value="{{ $kelaminValue }}" class="sr-only" @checked(old('jenis_kelamin', $manualForm['jenis_kelamin']) === $kelaminValue)>
                                             {{ $kelaminLabel }}
                                         </label>
                                     @endforeach

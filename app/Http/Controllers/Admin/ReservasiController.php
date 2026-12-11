@@ -7,7 +7,6 @@ use App\Models\Reservation;
 use App\Models\ScheduleSetting;
 use App\Models\Service;
 use App\Models\Setting;
-use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -116,28 +115,12 @@ class ReservasiController extends Controller
     private function buildManualFormState(Request $request): array
     {
         $setting = ScheduleSetting::current();
-        $tipe = $request->query('tipe') === 'terdaftar' ? 'terdaftar' : 'walkin';
-        $userId = $tipe === 'terdaftar' ? $request->integer('user_id') : 0;
-        $selectedUser = $userId > 0
-            ? User::where('role', '!=', User::ROLE_ADMIN)->with('pets')->find($userId)
-            : null;
-
-        $petId = $selectedUser ? $request->integer('pet_id') : 0;
-        $selectedPet = ($selectedUser && $petId > 0)
-            ? $selectedUser->pets->firstWhere('id', $petId)
-            : null;
-
         $layanan = $request->query('layanan') === Reservation::LAYANAN_PET_HOTEL
             ? Reservation::LAYANAN_PET_HOTEL
             : Reservation::LAYANAN_GROOMING;
 
-        $jenisHewan = $selectedPet
-            ? strtolower(trim((string) $selectedPet->species))
-            : ($request->query('jenis_hewan') === 'anjing' ? 'anjing' : 'kucing');
-
-        $beratKg = $selectedPet
-            ? (float) $selectedPet->weight_kg
-            : max(0.1, (float) str_replace(',', '.', (string) $request->query('berat_kg', '4')));
+        $jenisHewan = $request->query('jenis_hewan') === 'anjing' ? 'anjing' : 'kucing';
+        $beratKg = max(0.1, (float) str_replace(',', '.', (string) $request->query('berat_kg', '4')));
 
         $tanggal = $this->validDate($request->query('tanggal')) ?? today()->toDateString();
         $tanggalCheckout = $this->validDate($request->query('tanggal_checkout'))
@@ -188,25 +171,16 @@ class ReservasiController extends Controller
             ? min(max((int) $selectedService->dp_amount, 0), $estimasiTotal)
             : 0;
 
-        $customers = User::query()
-            ->where('role', '!=', User::ROLE_ADMIN)
-            ->orderBy('name')
-            ->get(['id', 'name', 'phone', 'email']);
-
         return [
-            'tipe' => $tipe,
-            'customers' => $customers,
-            'selectedUser' => $selectedUser,
-            'selectedPet' => $selectedPet,
             'sumber' => in_array($request->query('sumber'), ['datang_langsung', 'telepon'], true) ? $request->query('sumber') : 'datang_langsung',
-            'nama_pemilik' => $selectedUser?->name ?? (string) $request->query('nama_pemilik', ''),
-            'no_hp_pemilik' => $selectedUser?->phone ?? (string) $request->query('no_hp_pemilik', ''),
-            'email_pemilik' => $selectedUser?->email ?? (string) $request->query('email_pemilik', ''),
-            'nama_hewan' => $selectedPet?->name ?? (string) $request->query('nama_hewan', ''),
+            'nama_pemilik' => (string) $request->query('nama_pemilik', ''),
+            'no_hp_pemilik' => (string) $request->query('no_hp_pemilik', ''),
+            'email_pemilik' => (string) $request->query('email_pemilik', ''),
+            'nama_hewan' => (string) $request->query('nama_hewan', ''),
             'jenis_hewan' => $jenisHewan,
-            'jenis_kelamin' => $selectedPet ? strtolower((string) $selectedPet->gender) : ($request->query('jenis_kelamin') === 'betina' ? 'betina' : 'jantan'),
-            'ras' => $selectedPet?->breed ?? (string) $request->query('ras', ''),
-            'umur' => $selectedPet ? ($selectedPet->age_years . ' tahun') : (string) $request->query('umur', ''),
+            'jenis_kelamin' => $request->query('jenis_kelamin') === 'betina' ? 'betina' : 'jantan',
+            'ras' => (string) $request->query('ras', ''),
+            'umur' => (string) $request->query('umur', ''),
             'berat_kg' => $beratKg,
             'layanan' => $layanan,
             'groomingServices' => $groomingServices,
