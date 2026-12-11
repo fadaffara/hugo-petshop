@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GaleriController;
+use App\Http\Controllers\Admin\HealthReportController as AdminHealthReportController;
 use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\PaketController;
 use App\Http\Controllers\Admin\PelangganController;
@@ -11,7 +12,10 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\GroomingController;
 use App\Http\Controllers\PetController;
+use App\Http\Controllers\User\HealthReportController;
+use App\Http\Controllers\User\RiwayatController;
 use App\Models\Gallery;
+use App\Models\HealthReport;
 use App\Models\Pet;
 use App\Models\Reservation;
 use App\Models\Service;
@@ -118,8 +122,15 @@ Route::middleware(['auth', 'role:user'])->group(function () {
                 ->first();
         }
 
+        $latestHealthReport = Schema::hasTable('health_reports')
+            ? HealthReport::query()->with('reservation')->where('user_id', $userId)->latest()->latest('id')->first()
+            : null;
+
         return view('user.dashboard', [
             'pets' => $petsQuery->latest()->get(),
+            'latestHealthReportSummary' => $latestHealthReport
+                ? $latestHealthReport->reservation?->nama_hewan.' · '.$latestHealthReport->created_at->locale('id')->translatedFormat('j M Y')
+                : null,
             'pendingPayments' => $pendingPayments,
             'upcomingReservation' => $upcomingReservation,
             'unreadNotifications' => $pendingPayments->count(),
@@ -186,4 +197,26 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/grooming/pesan', [GroomingController::class, 'create'])->name('grooming.create');
     Route::post('/grooming/pesan', [GroomingController::class, 'store'])->name('grooming.store');
     Route::post('/grooming/anabul', [GroomingController::class, 'storePet'])->name('grooming.pets.store');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Daffa — Riwayat Reservasi & Health Report
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'role:user'])->group(function () {
+    Route::get('/riwayat', [RiwayatController::class, 'index'])->name('riwayat.index');
+    Route::get('/riwayat/{reservation}', [RiwayatController::class, 'show'])->name('riwayat.show');
+    Route::post('/riwayat/{reservation}/bukti-dp', [RiwayatController::class, 'uploadBuktiDp'])->name('riwayat.bukti-dp');
+
+    Route::get('/health-report', [HealthReportController::class, 'index'])->name('health-report.index');
+    Route::get('/health-report/{healthReport}', [HealthReportController::class, 'show'])->name('health-report.show');
+    Route::get('/health-report/{healthReport}/unduh', [HealthReportController::class, 'download'])->name('health-report.download');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin/health-report')->name('admin.health-report.')->group(function () {
+    Route::get('/', [AdminHealthReportController::class, 'index'])->name('index');
+    Route::post('/', [AdminHealthReportController::class, 'store'])->name('store');
+    Route::get('/{healthReport}', [AdminHealthReportController::class, 'show'])->name('show');
 });
