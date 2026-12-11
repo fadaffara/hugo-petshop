@@ -25,5 +25,10 @@ class DatabaseSeeder extends Seeder
         }
 
         Setting::current();
+
+        $this->call([
+            ScheduleSettingSeeder::class,
+            ServiceSeeder::class,
+        ]);
     }
 }
