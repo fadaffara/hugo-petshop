@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GaleriController;
 use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\PaketController;
@@ -155,6 +156,10 @@ Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () 
 | Daffa — Modul 3: Jadwal & Kuota, Pemesanan Grooming
 |--------------------------------------------------------------------------
 */
+
+Route::get('/admin', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'role:admin'])
+    ->name('admin.dashboard');
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
     Route::get('/', [JadwalController::class, 'index'])->name('index');
