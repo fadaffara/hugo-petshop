@@ -48,6 +48,19 @@ class PetController extends Controller
             }
         }
 
+        if (Schema::hasColumn('pets', 'hotel_size')) {
+            $species = (string) ($validated['species'] ?? ($existingPet?->species ?? ''));
+            $weight = (float) ($validated['weight_kg'] ?? ($existingPet?->weight_kg ?? 0));
+
+            if (method_exists(Pet::class, 'resolveHotelSize')) {
+                $validated['hotel_size'] = Pet::resolveHotelSize($species, $weight);
+            } else {
+                $validated['hotel_size'] = strtolower(trim($species)) === 'kucing'
+                    ? 'Kucing'
+                    : ($weight <= 4 ? 'Small (<= 4 kg)' : ($weight <= 10 ? 'Medium (4-10 kg)' : 'Large (> 10 kg)'));
+            }
+        }
+
         if ($request->hasFile('photo_path')) {
             if ($existingPet && ! empty($existingPet->photo_path) && str_starts_with($existingPet->photo_path, 'storage/')) {
                 Storage::disk('public')->delete(substr($existingPet->photo_path, 8));
@@ -100,7 +113,6 @@ class PetController extends Controller
             'breed' => ['required', 'string', 'max:100'],
             'age' => ['nullable', 'string', 'max:50'],
             'weight_kg' => ['required', 'numeric', 'min:0.1', 'max:200'],
-            'hotel_size' => ['required', 'string', 'max:50'],
             'photo_path' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -153,7 +165,6 @@ class PetController extends Controller
             'breed' => ['required', 'string', 'max:100'],
             'age' => ['nullable', 'string', 'max:50'],
             'weight_kg' => ['required', 'numeric', 'min:0.1', 'max:200'],
-            'hotel_size' => ['required', 'string', 'max:50'],
             'photo_path' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);

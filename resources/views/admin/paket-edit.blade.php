@@ -56,7 +56,7 @@
                 @endif
 
                 <section class="max-w-3xl rounded-2xl border border-border-default bg-bg-surface p-6 sm:p-8">
-                    <form method="POST" action="{{ route('admin.paket.update', $service->id) }}" enctype="multipart/form-data" class="space-y-6">
+                    <form method="POST" action="{{ route('admin.paket.update', $service->id) }}" class="space-y-6">
                         @csrf
                         @method('PUT')
 
@@ -106,21 +106,16 @@
                             </div>
 
                             <div>
-                                <label for="photo_path" class="block text-dashboard-label font-semibold text-text-primary">
-                                    Ganti Foto Paket (Opsional)
+                                <label for="duration_note" class="block text-dashboard-label font-semibold text-text-primary">
+                                    Keterangan Durasi / Check-out
                                 </label>
                                 <input
-                                    id="photo_path"
-                                    name="photo_path"
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    class="mt-1.5 w-full rounded-xl border border-border-default bg-bg-surface px-3.5 py-2 text-dashboard-label text-text-secondary file:mr-3 file:rounded-pill file:border-0 file:bg-bg-subtle file:px-3 file:py-1 file:text-ui-caption file:font-semibold file:text-text-primary"
+                                    id="duration_note"
+                                    name="duration_note"
+                                    type="text"
+                                    value="{{ old('duration_note', $service->duration_note) }}"
+                                    class="mt-1.5 w-full rounded-xl border border-border-default bg-bg-surface px-4 py-2.5 text-dashboard-body text-text-primary focus:border-border-strong focus:outline-none"
                                 >
-                                @if (! empty($service->photo_path))
-                                    <p class="mt-1 text-ui-caption text-text-tertiary">
-                                        Foto saat ini tersimpan. Biarkan kosong jika tidak ingin mengganti.
-                                    </p>
-                                @endif
                             </div>
 
                             <div>
@@ -151,19 +146,6 @@
                                     step="1000"
                                     value="{{ old('dp_amount', $service->dp_amount) }}"
                                     required
-                                    class="mt-1.5 w-full rounded-xl border border-border-default bg-bg-surface px-4 py-2.5 text-dashboard-body text-text-primary focus:border-border-strong focus:outline-none"
-                                >
-                            </div>
-
-                            <div class="sm:col-span-2">
-                                <label for="duration_note" class="block text-dashboard-label font-semibold text-text-primary">
-                                    Keterangan Durasi / Check-out
-                                </label>
-                                <input
-                                    id="duration_note"
-                                    name="duration_note"
-                                    type="text"
-                                    value="{{ old('duration_note', $service->duration_note) }}"
                                     class="mt-1.5 w-full rounded-xl border border-border-default bg-bg-surface px-4 py-2.5 text-dashboard-body text-text-primary focus:border-border-strong focus:outline-none"
                                 >
                             </div>

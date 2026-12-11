@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $pageTitle ?? 'Masuk' }} — Hugo Petshop</title>
+    <title>{{ $pageTitle ?? 'Masuk' }} &mdash; Hugo Petshop</title>
 
     {{-- Google Fonts (Outfit) & Fontshare (Cabinet Grotesk) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,7 +55,13 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ route('login') }}" class="mt-7 space-y-4">
+                    @if ($errors->any())
+                        <div role="alert" class="mt-5 rounded-xl border border-status-cancelled-fg/50 bg-status-cancelled-bg/50 px-4 py-3 text-ui-label text-status-cancelled-fg">
+                            <p class="font-semibold">{{ $errors->first() }}</p>
+                        </div>
+                    @endif
+
+                    <form method="POST" action="{{ route('login') }}" novalidate class="mt-7 space-y-4">
                         @csrf
 
                         <x-input
