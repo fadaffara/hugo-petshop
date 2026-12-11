@@ -10,7 +10,7 @@
         [
             'items' => [
                 ['label' => 'Beranda', 'icon' => 'house.svg', 'href' => '#'],
-                ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => '4', 'href' => '#'],
+                ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => (string) \App\Models\Reservation::whereIn('status', ['menunggu_pembayaran', 'menunggu_verifikasi'])->count(), 'href' => route('admin.reservasi.index')],
                 ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg', 'href' => route('admin.jadwal.index')],
                 ['label' => 'Health Report', 'icon' => 'clipboard-text.svg', 'href' => '#'],
                 ['label' => 'Pelanggan', 'icon' => 'user.svg', 'href' => route('admin.pelanggan.index')],
