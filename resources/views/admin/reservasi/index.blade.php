@@ -1,9 +1,12 @@
 @php
-    $closeDetailUrl = route('admin.reservasi.index', request()->except('detail'));$openTambahUrl = route('admin.reservasi.index', array_merge(request()->except('detail'), ['modal' => 'tambah']));
+    $closeDetailUrl = route('admin.reservasi.index', request()->except('detail'));
+    $openTambahUrl = route('admin.reservasi.index', array_merge(request()->except('detail'), ['modal' => 'tambah']));
     $closeModalUrl = route('admin.reservasi.index', array_filter($filters));
 
-    $pillActiveClass = 'inline-flex h-9 items-center gap-1.5 rounded-pill border border-transparent bg-bg-inverse px-4 text-ui-label font-semibold text-text-inverse';$pillIdleClass = 'inline-flex h-9 items-center gap-1.5 rounded-pill border border-border-default bg-bg-surface px-4 text-ui-label font-semibold text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary';
-    $inputClass = 'h-10 w-full rounded-md border border-border-default bg-bg-surface px-3 text-dashboard-body text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-action-primary/30';$eyebrowClass = 'text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary';
+    $pillActiveClass = 'inline-flex h-9 items-center gap-1.5 rounded-pill border border-transparent bg-bg-inverse px-4 text-ui-label font-semibold text-text-inverse';
+    $pillIdleClass = 'inline-flex h-9 items-center gap-1.5 rounded-pill border border-border-default bg-bg-surface px-4 text-ui-label font-semibold text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary';
+    $inputClass = 'h-10 w-full rounded-md border border-border-default bg-bg-surface px-3 text-dashboard-body text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-action-primary/30';
+    $eyebrowClass = 'text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary';
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -22,7 +25,7 @@
             @vite(['resources/css/app.css'])
         @endif
     </head>
-    <body @class(['min-h-screen overflow-x-hidden bg-bg-page font-sans text-text-primary antialiased', 'overflow-hidden' => $modal !== null \vert{}\vert{}$detail !== null])>
+    <body @class(['min-h-screen overflow-x-hidden bg-bg-page font-sans text-text-primary antialiased', 'overflow-hidden' => $modal !== null || $detail !== null])>
         <div class="flex min-h-screen">
             <x-sidebar-admin active-item="Reservasi" class="hidden md:flex" />
 
@@ -58,7 +61,7 @@
                     <div role="alert" class="rounded-md border border-status-cancelled-fg/30 bg-status-cancelled-bg px-4 py-3 text-dashboard-body text-status-cancelled-fg">
                         <p class="font-semibold">Periksa kembali isian reservasi:</p>
                         <ul class="mt-1 list-disc pl-5">
-                            @foreach ($errors->all() as$error)
+                            @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
                             @endforeach
                         </ul>
