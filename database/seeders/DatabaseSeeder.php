@@ -24,6 +24,29 @@ class DatabaseSeeder extends Seeder
             $admin->forceFill(['role' => User::ROLE_ADMIN])->save();
         }
 
+        $customers = [
+            ['name' => 'Ucup', 'email' => 'ucup@hugopetshop.id'],
+            ['name' => 'Ayos', 'email' => 'ayos@hugopetshop.id'],
+            ['name' => 'Sigit', 'email' => 'sigit@hugopetshop.id'],
+            ['name' => 'Hani', 'email' => 'hani@hugopetshop.id'],
+        ];
+
+        $userRole = defined(User::class . '::ROLE_USER') ? User::ROLE_USER : 'user';
+
+        foreach ($customers as $data) {
+            $customer = User::updateOrCreate(
+                ['email' => $data['email']],
+                [
+                    'name' => $data['name'],
+                    'password' => Hash::make('password'),
+                ]
+            );
+
+            if (Schema::hasColumn('users', 'role')) {
+                $customer->forceFill(['role' => $userRole])->save();
+            }
+        }
+
         Setting::current();
 
         $this->call([
