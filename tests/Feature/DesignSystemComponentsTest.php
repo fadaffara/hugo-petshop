@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Service;
 use Illuminate\Support\Str;
 
 test('button components render their selected variants', function () {
@@ -49,6 +50,9 @@ test('stat card renders its highlighted appearance', function () {
 });
 
 test('sidebar variants render selected items and profile details', function () {
+    // Sidebar admin menghitung badge Reservasi dari tabel reservations.
+    $this->artisan('migrate');
+
     $this->blade(
         '<x-sidebar-admin active-item="Reservasi" name="Admin Test" />'
         .'<x-sidebar-user active-item="Riwayat" name="Rina Test" />'
@@ -83,6 +87,22 @@ test('welcome page renders the About Us story, images, and attribution', functio
 });
 
 test('welcome page renders the responsive Services section and marketplace actions', function () {
+    // Daftar layanan & harga dibaca dari paket aktif di tabel services.
+    $this->artisan('migrate');
+    Service::create(['name' => 'Cukur bulu (belum mandi)', 'category' => 'grooming', 'target_pet' => 'Anjing & Kucing', 'price' => 75000, 'dp_amount' => 20000, 'is_active' => true]);
+    Service::create([
+        'name' => 'Pet Hotel',
+        'category' => 'pet-hotel',
+        'target_pet' => 'Anjing & Kucing',
+        'price' => 40000,
+        'price_cat' => 45000,
+        'price_dog_small' => 40000,
+        'price_dog_medium' => 60000,
+        'price_dog_large' => 80000,
+        'dp_amount' => 25000,
+        'is_active' => true,
+    ]);
+
     $this->get('/')
         ->assertOk()
         ->assertSee('id="layanan"', false)
@@ -124,8 +144,8 @@ test('welcome page renders the responsive Services section and marketplace actio
         ->assertSee('Reservasi grooming')
         ->assertSee('Cek kandang kosong')
         ->assertSee('Reservasi Pet Hotel')
-        ->assertSee('DP Rp xx.xxx untuk mengunci jadwal. Sisanya dibayar di tempat.')
-        ->assertSee('DP Rp xx.xxx untuk mengunci kandang. Sisanya dibayar saat penjemputan.');
+        ->assertSee('DP Rp 20.000 untuk mengunci jadwal. Sisanya dibayar di tempat.')
+        ->assertSee('DP Rp 25.000 untuk mengunci kandang. Sisanya dibayar saat penjemputan.');
 });
 
 test('welcome page renders the Fasilitas gallery with its default categories and modal', function () {
@@ -346,7 +366,7 @@ test('welcome page renders the final CTA and full-bleed footer', function () {
         ->assertSee('09.00 - 17.00 WIB')
         ->assertSee('Reservasi terakhir 18.00')
         ->assertSee('Hugo Petshop')
-        ->assertSee('maps.google.com/?q=Jl.+Pasar+Wage+No.+11,+Purwokerto+Timur,+Banyumas', false)
+        ->assertSee('maps.google.com/?q='.urlencode('Jl. Pasar Wage No. 11, Kauman Lama, Purwokerto Lor, Purwokerto Timur, Banyumas 53114'), false)
         ->assertSee('Lihat di Google Maps ↗')
         ->assertSee('GrabMart')
         ->assertSee('Shopee')

@@ -1,7 +1,11 @@
 <?php
 
+use App\Models\HealthReport;
+use App\Models\Reservation;
 use App\Models\ScheduleSetting;
 use App\Models\Service;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\ReservationSeeder;
 use Database\Seeders\ScheduleSettingSeeder;
 use Database\Seeders\ServiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,4 +32,34 @@ test('service seeder can be rerun without duplicating packages', function () {
     expect(Service::query()->where('category', 'grooming')->pluck('name')->all())->toBe(['Cukur Bulu (Belum Mandi)'])
         ->and(Service::query()->where('category', 'pet-hotel')->count())->toBe(1)
         ->and(Service::query()->where('category', 'pet-hotel')->first()->price_dog_large)->toBe(80000);
+});
+
+test('reservation seeder provides a sample for every status, a rejected proof, and a filled health report', function () {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(ReservationSeeder::class);
+
+    $statuses = Reservation::query()->pluck('status')->unique()->sort()->values()->all();
+
+    expect($statuses)->toBe(collect(array_keys(Reservation::STATUS_LABEL))->sort()->values()->all())
+        ->and(Reservation::query()->where('kode_booking', 'like', '%-DEMO-%')->count())->toBe(8)
+        ->and(Reservation::query()->where('status', Reservation::MENUNGGU_PEMBAYARAN)->whereNotNull('ditolak_at')->count())->toBe(1)
+        ->and(Reservation::query()->where('jenis_layanan', Reservation::LAYANAN_PET_HOTEL)->count())->toBe(1);
+
+    $report = HealthReport::query()->sole();
+
+    expect($report->reservation->status)->toBe(Reservation::SELESAI)
+        ->and($report->user_id)->toBe($report->reservation->user_id)
+        ->and($report->photos())->toHaveCount(4)
+        ->and(Reservation::query()->where('status', Reservation::SELESAI)->doesntHave('healthReport')->count())->toBe(1);
+});
+
+test('every seeded reservation detail page renders for its owner', function () {
+    $this->seed(DatabaseSeeder::class);
+
+    Reservation::query()->with('user')->get()->each(function (Reservation $reservation) {
+        $this->actingAs($reservation->user)
+            ->get(route('riwayat.show', $reservation))
+            ->assertOk()
+            ->assertSee('#'.$reservation->kode_booking);
+    });
 });
