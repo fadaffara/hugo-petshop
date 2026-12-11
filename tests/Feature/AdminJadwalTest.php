@@ -4,9 +4,15 @@ use App\Models\Reservation;
 use App\Models\ScheduleClosure;
 use App\Models\ScheduleSetting;
 use App\Models\Service;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    // Halaman Jadwal & Kuota khusus admin yang sudah login.
+    $this->actingAs(User::factory()->create(['role' => User::ROLE_ADMIN]));
+});
 
 /**
  * @return array<string, mixed>
@@ -341,4 +347,49 @@ test('closure form submitted from the page creates a closure and lists it', func
         ->assertSee('Penutupan jadwal berhasil ditambahkan.')
         ->assertSee('Kandang anjing')
         ->assertSee('Kandang disterilkan');
+});
+
+/**
+ * @return array<string, array{0: string, 1: Closure(): string}>
+ */
+function adminJadwalRoutes(): array
+{
+    return [
+        'index' => ['get', fn () => route('admin.jadwal.index')],
+        'update settings' => ['put', fn () => route('admin.jadwal.settings.update')],
+        'store closure' => ['post', fn () => route('admin.jadwal.closures.store')],
+        'update closure' => ['put', fn () => route('admin.jadwal.closures.update', ScheduleClosure::create(['tanggal' => today()->addDay(), 'layanan' => 'grooming', 'tutup' => true]))],
+        'destroy closure' => ['delete', fn () => route('admin.jadwal.closures.destroy', ScheduleClosure::create(['tanggal' => today()->addDay(), 'layanan' => 'grooming', 'tutup' => true]))],
+    ];
+}
+
+test('guests are redirected to login from every jadwal route', function (string $method, Closure $url) {
+    $this->app['auth']->forgetGuards();
+
+    $this->{$method}($url())->assertRedirect(route('login'));
+})->with(adminJadwalRoutes());
+
+test('customers are forbidden from every jadwal route', function (string $method, Closure $url) {
+    $this->actingAs(User::factory()->create(['role' => 'user']));
+
+    $this->{$method}($url())->assertForbidden();
+})->with(adminJadwalRoutes());
+
+test('jadwal changes are not saved for guests or customers', function () {
+    $this->app['auth']->forgetGuards();
+    $this->put(route('admin.jadwal.settings.update'), validScheduleSettingsPayload());
+    $this->post(route('admin.jadwal.closures.store'), ['tanggal' => today()->addDay()->toDateString(), 'layanan' => 'both']);
+
+    $this->actingAs(User::factory()->create(['role' => 'user']))
+        ->put(route('admin.jadwal.settings.update'), validScheduleSettingsPayload());
+
+    expect(ScheduleSetting::query()->value('kuota_grooming_per_jam'))->not->toBe(6)
+        ->and(ScheduleClosure::query()->count())->toBe(0);
+});
+
+test('admin sees the jadwal menu linked and active in the sidebar', function () {
+    $html = $this->get(route('admin.jadwal.index'))->assertOk()->getContent();
+
+    expect($html)->toMatch('/href="'.preg_quote(route('admin.jadwal.index'), '/').'"\s+data-state="active"/')
+        ->and($html)->toMatch('/href="'.preg_quote(route('admin.pelanggan.index'), '/').'"\s+data-state="default"/');
 });

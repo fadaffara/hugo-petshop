@@ -21,7 +21,7 @@
         [
             'label' => 'Buat Reservasi',
             'icon' => 'calendar-plus.svg',
-            'href' => '#',
+            'href' => route('grooming.create'),
         ],
         [
             'label' => 'Riwayat',

@@ -120,7 +120,7 @@ Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () 
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
+Route::middleware(['auth', 'role:admin'])->prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
     Route::get('/', [JadwalController::class, 'index'])->name('index');
     Route::put('/settings', [JadwalController::class, 'updateSettings'])->name('settings.update');
     Route::post('/closures', [JadwalController::class, 'storeClosure'])->name('closures.store');
@@ -128,7 +128,7 @@ Route::prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
     Route::delete('/closures/{closure}', [JadwalController::class, 'destroyClosure'])->name('closures.destroy');
 });
 
-Route::get('/grooming/pesan', [GroomingController::class, 'create'])->name('grooming.create');
-Route::post('/grooming/pesan', [GroomingController::class, 'store'])
-    ->middleware(['auth', 'role:user'])
-    ->name('grooming.store');
+Route::middleware(['auth', 'role:user'])->group(function () {
+    Route::get('/grooming/pesan', [GroomingController::class, 'create'])->name('grooming.create');
+    Route::post('/grooming/pesan', [GroomingController::class, 'store'])->name('grooming.store');
+});

@@ -14,6 +14,9 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     // Senin pagi, sebelum toko buka.
     $this->travelTo(Carbon::parse('2026-12-14 07:00:00'));
+
+    // Halaman pemesanan khusus pelanggan yang sudah login.
+    $this->actingAs(User::factory()->create(['role' => 'user']));
 });
 
 function createGroomingReservation(Service $service, string $date, string $time, string $status, array $overrides = []): Reservation
@@ -192,14 +195,15 @@ test('page lists active grooming packages and only the signed in user pets', fun
     Service::create(['name' => 'Paket Lama', 'category' => 'grooming', 'price' => 50000, 'is_active' => false]);
     Service::create(['name' => 'Penitipan Hotel', 'category' => 'pet-hotel', 'price' => 40000, 'price_cat' => 45000]);
 
-    $owner = User::factory()->create();
+    $owner = User::factory()->create(['role' => 'user']);
     $owner->pets()->create(['name' => 'Luna', 'species' => 'Kucing', 'gender' => 'Betina', 'breed' => 'Persia', 'weight_kg' => 3, 'hotel_size' => 'Kucing']);
-    User::factory()->create()->pets()->create(['name' => 'Bruno', 'species' => 'Anjing', 'gender' => 'Jantan', 'breed' => 'Golden Retriever', 'weight_kg' => 28, 'hotel_size' => 'Large (> 10 kg)']);
+    User::factory()->create(['role' => 'user'])->pets()->create(['name' => 'Bruno', 'species' => 'Anjing', 'gender' => 'Jantan', 'breed' => 'Golden Retriever', 'weight_kg' => 28, 'hotel_size' => 'Large (> 10 kg)']);
 
     $this->get(route('grooming.create'))
         ->assertOk()
         ->assertViewHas('pets', fn ($pets) => $pets->isEmpty())
-        ->assertSee('Masuk untuk melihat anabul kamu.');
+        ->assertSee('Belum ada anabul terdaftar.')
+        ->assertDontSee('Bruno');
 
     $this->actingAs($owner)
         ->get(route('grooming.create'))
@@ -391,11 +395,28 @@ test('booking validates package, pet ownership, date, and input format', functio
     'bad phone' => [fn () => ['no_hp_pemilik' => 'telepon saya'], 'no_hp_pemilik'],
 ]);
 
-test('guests are sent to login and admins cannot book', function () {
+test('guests are sent to login for both the booking page and booking submit', function () {
     [, $pet, $service] = groomingBookingFixture();
+    $this->app['auth']->forgetGuards();
+
+    $this->get(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->assertRedirect(route('login'));
 
     $this->post(route('grooming.store'), groomingBookingPayload($pet, $service))
         ->assertRedirect(route('login'));
+
+    $this->getJson(route('grooming.create'))
+        ->assertUnauthorized();
+
+    expect(Reservation::query()->count())->toBe(0);
+});
+
+test('admins cannot open the booking page or book', function () {
+    [, $pet, $service] = groomingBookingFixture();
+
+    $this->actingAs(User::factory()->create(['role' => 'admin']))
+        ->get(route('grooming.create'))
+        ->assertForbidden();
 
     $this->actingAs(User::factory()->create(['role' => 'admin']))
         ->post(route('grooming.store'), groomingBookingPayload($pet, $service))
@@ -486,16 +507,17 @@ test('customer without pets gets a quick link to add one and cannot submit yet',
     expect($response->getContent())->toMatch('/<button[^>]*type="submit"[^>]*\sdisabled[\s>=]/');
 });
 
-test('guests see the schedule with login links instead of the contact step', function () {
-    groomingBookingFixture();
-
+test('signed in customer sees the reservation menu linked and active in the sidebar', function () {
     $this->get(route('grooming.create', ['tanggal' => '2026-12-15']))
         ->assertOk()
-        ->assertSee('Masuk untuk melihat anabul kamu.')
-        ->assertSee('Masuk untuk memesan')
-        ->assertSee('href="'.route('login').'"', false)
-        ->assertDontSee('data-step="kondisi"', false)
-        ->assertDontSee('Kirim reservasi');
+        ->assertSee('data-step="kondisi"', false)
+        ->assertDontSee('Masuk untuk memesan')
+        ->assertSee('href="'.route('grooming.create').'"', false);
+
+    $html = $this->get(route('grooming.create'))->getContent();
+
+    expect($html)->toMatch('/href="'.preg_quote(route('grooming.create'), '/').'"\s+data-state="active"/')
+        ->and($html)->toMatch('/href="'.preg_quote(route('anabul.index'), '/').'"\s+data-state="default"/');
 });
 
 test('successful booking shows a summary card with the reservation status badge', function () {
