@@ -31,7 +31,7 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Hani', 'email' => 'hani@hugopetshop.id'],
         ];
 
-        $userRole = defined(User::class . '::ROLE_USER') ? User::ROLE_USER : 'user';
+        $userRole = defined(User::class.'::ROLE_USER') ? User::ROLE_USER : 'user';
 
         foreach ($customers as $data) {
             $customer = User::updateOrCreate(
@@ -54,6 +54,7 @@ class DatabaseSeeder extends Seeder
             ServiceSeeder::class,
             GallerySeeder::class,
             PetSeeder::class,
+            ReservationSeeder::class,
         ]);
     }
 }
