@@ -6,6 +6,8 @@
 ])
 
 @php
+    $resolvedActiveItem = request()->routeIs('admin.pelanggan.*') ? 'Pelanggan' : $activeItem;
+
     $sections = [
         [
             'items' => [
@@ -60,7 +62,7 @@
             <x-sidebar-item
                 :label="$item['label']"
                 :href="$item['href'] ?? '#'"
-                :state="$activeItem === $item['label'] ? 'active' : 'default'"
+                :state="$resolvedActiveItem === $item['label'] ? 'active' : 'default'"
                 :show-count="isset($item['count'])"
                 :count="$item['count'] ?? '4'"
             >
