@@ -15,15 +15,16 @@
             @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
-    <body class="min-h-screen overflow-x-hidden bg-bg-page font-sans text-text-primary antialiased">
+    <body id="top" class="min-h-screen overflow-x-hidden bg-bg-page font-sans text-text-primary antialiased">
         @if (! file_exists(public_path('build/manifest.json')) && ! file_exists(public_path('hot')))
             <p class="border-b border-border-default bg-bg-surface px-4 py-3 text-ui-caption text-text-secondary">
                 Run <code>npm run dev</code> or <code>npm run build</code> to load the full landing page styles.
             </p>
         @endif
 
-        <main id="top" class="mx-auto min-h-screen max-w-[1440px] px-4 pt-5 sm:px-6 lg:px-10">
-            <x-landing.navbar />
+        <x-landing.navbar />
+
+        <main class="mx-auto min-h-screen max-w-[1440px] px-4 pt-2 sm:px-6 lg:px-10">
             <x-landing.hero />
             <x-landing.about />
             <x-landing.services />
