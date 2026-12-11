@@ -53,6 +53,7 @@ class DatabaseSeeder extends Seeder
             ScheduleSettingSeeder::class,
             ServiceSeeder::class,
             GallerySeeder::class,
+            PetSeeder::class,
         ]);
     }
 }

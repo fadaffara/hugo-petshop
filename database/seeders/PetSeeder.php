@@ -11,6 +11,17 @@ class PetSeeder extends Seeder
     public function run(): void
     {
         $petsByOwner = [
+            'ucup@hugopetshop.id' => [
+                [
+                    'name' => 'Milo',
+                    'species' => 'Anjing',
+                    'gender' => 'Jantan',
+                    'breed' => 'Beagle',
+                    'age_years' => 2,
+                    'weight_kg' => 8.40,
+                    'notes' => 'Cek kebersihan telinga secara rutin.',
+                ],
+            ],
             'ayos@hugopetshop.id' => [
                 [
                     'name' => 'Garry',
@@ -60,17 +71,6 @@ class PetSeeder extends Seeder
                     'age_years' => 1,
                     'weight_kg' => 4.80,
                     'notes' => 'Tenang saat grooming, suka camilan setelah selesai.',
-                ],
-            ],
-            'pelanggan@hugopetshop.id' => [
-                [
-                    'name' => 'Milo',
-                    'species' => 'Anjing',
-                    'gender' => 'Jantan',
-                    'breed' => 'Beagle',
-                    'age_years' => 2,
-                    'weight_kg' => 8.40,
-                    'notes' => 'Cek kebersihan telinga secara rutin.',
                 ],
             ],
         ];
