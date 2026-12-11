@@ -24,6 +24,8 @@
         @method('PUT')
     @endif
     <input type="hidden" name="closure_form" value="{{ $formKey }}">
+    <input type="hidden" name="tab" value="{{ $pageQuery['tab'] }}">
+    <input type="hidden" name="week" value="{{ $pageQuery['week'] }}">
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <x-input
@@ -117,7 +119,7 @@
 
     <div class="flex flex-wrap justify-end gap-3">
         @if ($isEditing)
-            <x-button variant="ghost" size="sm" :href="route('admin.jadwal.index')">Batal</x-button>
+            <x-button variant="ghost" size="sm" :href="route('admin.jadwal.index', $pageQuery + ['modal' => 'tutup-tanggal'])">Batal</x-button>
         @endif
         <x-button type="submit" size="sm">{{ $isEditing ? 'Simpan perubahan' : 'Tambah penutupan' }}</x-button>
     </div>

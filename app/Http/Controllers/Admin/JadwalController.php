@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Reservation;
 use App\Models\ScheduleClosure;
 use App\Models\ScheduleSetting;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -18,7 +20,23 @@ use Illuminate\Validation\Validator as ValidationValidator;
 class JadwalController extends Controller
 {
     /**
-     * Pengaturan jadwal aktif beserta penutupan / override jadwal mulai hari ini.
+     * Tab matriks jadwal yang tersedia lewat ?tab=.
+     */
+    public const TABS = ['grooming', 'pet-hotel'];
+
+    /**
+     * Modal server-side yang bisa dibuka lewat ?modal=.
+     */
+    public const MODALS = ['atur-kuota', 'tutup-tanggal', 'slot'];
+
+    /**
+     * Singkatan hari untuk kepala kolom matriks, kunci mengikuti Carbon::dayOfWeek.
+     */
+    private const DAY_ABBREVIATIONS = [1 => 'SEN', 2 => 'SEL', 3 => 'RAB', 4 => 'KAM', 5 => 'JUM', 6 => 'SAB', 0 => 'MIN'];
+
+    /**
+     * Matriks jadwal mingguan (grooming per jam / pet hotel per hari) beserta modal pengaturan,
+     * penutupan, dan slot. Semua interaksi lewat query string, tanpa JavaScript.
      */
     public function index(Request $request): View|JsonResponse
     {
@@ -40,11 +58,50 @@ class JadwalController extends Controller
             ]);
         }
 
+        $tab = $this->resolveTab($request->query('tab')) ?? 'grooming';
+        $weekStart = $this->resolveWeek($request->query('week')) ?? today()->startOfWeek(CarbonInterface::MONDAY);
+        $weekEnd = $weekStart->copy()->addDays(6);
+        $modal = in_array($request->query('modal'), self::MODALS, true) ? $request->query('modal') : null;
+
+        $days = collect(range(0, 6))->map(fn (int $offset): CarbonInterface => $weekStart->copy()->addDays($offset));
+
+        $weekClosures = ScheduleClosure::query()
+            ->whereDate('tanggal', '>=', $weekStart->toDateString())
+            ->whereDate('tanggal', '<=', $weekEnd->toDateString())
+            ->get();
+
+        $pageQuery = ['tab' => $tab, 'week' => $weekStart->toDateString()];
+
+        $rows = $tab === 'grooming'
+            ? $this->groomingRows($setting, $days, $pageQuery)
+            : $this->petHotelRows($setting, $days, $weekClosures, $pageQuery);
+
+        $selectedSlot = $modal === 'slot' ? $this->findSelectedSlot($request, $rows) : null;
+
         return view('admin.jadwal.index', [
             'setting' => $setting,
             'closures' => $closures,
             'editingClosure' => $closures->firstWhere('id', $request->integer('edit')),
             'affectedReservations' => $this->affectedReservations($closures),
+            'tab' => $tab,
+            'pageQuery' => $pageQuery,
+            'weekRangeLabel' => $this->weekRangeLabel($weekStart, $weekEnd),
+            'previousWeek' => $weekStart->copy()->subWeek()->toDateString(),
+            'nextWeek' => $weekStart->copy()->addWeek()->toDateString(),
+            'days' => $days->map(fn (CarbonInterface $day): array => [
+                'tanggal' => $day->toDateString(),
+                'singkatan' => self::DAY_ABBREVIATIONS[$day->dayOfWeek],
+                'angka' => $day->day,
+                'hari_ini' => $day->isToday(),
+            ])->all(),
+            'rows' => $rows,
+            'defaultQuotaLabel' => $tab === 'grooming'
+                ? $setting->kuota_grooming_per_jam.' hewan / jam'
+                : ($setting->kapasitas_kucing + $setting->kapasitas_anjing).' hewan / hari',
+            'modal' => $modal === 'slot' && $selectedSlot === null ? null : $modal,
+            'selectedSlot' => $selectedSlot,
+            'selectedSlotClosure' => $selectedSlot === null ? null : $this->closureForSlot($weekClosures, $selectedSlot),
+            'selectedDayClosure' => $selectedSlot === null ? null : $this->fullDayClosureFor($weekClosures, $selectedSlot['tanggal'], $selectedSlot['layanan']),
         ]);
     }
 
@@ -119,9 +176,7 @@ class JadwalController extends Controller
             ]);
         }
 
-        return redirect()
-            ->route('admin.jadwal.index')
-            ->with('success', 'Pengaturan jadwal berhasil diperbarui.');
+        return $this->redirectToIndex($request)->with('success', 'Pengaturan jadwal berhasil diperbarui.');
     }
 
     /**
@@ -138,9 +193,7 @@ class JadwalController extends Controller
             ], 201);
         }
 
-        return redirect()
-            ->route('admin.jadwal.index')
-            ->with('success', 'Penutupan jadwal berhasil ditambahkan.');
+        return $this->redirectToIndex($request)->with('success', 'Penutupan jadwal berhasil ditambahkan.');
     }
 
     public function updateClosure(Request $request, ScheduleClosure $closure): RedirectResponse|JsonResponse
@@ -154,9 +207,7 @@ class JadwalController extends Controller
             ]);
         }
 
-        return redirect()
-            ->route('admin.jadwal.index')
-            ->with('success', 'Penutupan jadwal berhasil diperbarui.');
+        return $this->redirectToIndex($request)->with('success', 'Penutupan jadwal berhasil diperbarui.');
     }
 
     public function destroyClosure(Request $request, ScheduleClosure $closure): RedirectResponse|JsonResponse
@@ -169,9 +220,7 @@ class JadwalController extends Controller
             ]);
         }
 
-        return redirect()
-            ->route('admin.jadwal.index')
-            ->with('success', 'Penutupan jadwal berhasil dihapus.');
+        return $this->redirectToIndex($request)->with('success', 'Penutupan jadwal berhasil dihapus.');
     }
 
     /**
@@ -320,5 +369,238 @@ class JadwalController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Kembali ke matriks pada tab & minggu yang sedang dibuka (dikirim sebagai input tersembunyi), tanpa modal.
+     */
+    private function redirectToIndex(Request $request): RedirectResponse
+    {
+        return redirect()->route('admin.jadwal.index', array_filter([
+            'tab' => $this->resolveTab($request->input('tab')),
+            'week' => $this->resolveWeek($request->input('week'))?->toDateString(),
+        ]));
+    }
+
+    private function resolveTab(mixed $tab): ?string
+    {
+        return in_array($tab, self::TABS, true) ? $tab : null;
+    }
+
+    /**
+     * Senin dari minggu yang berisi tanggal ?week=YYYY-MM-DD, atau null bila tidak valid.
+     */
+    private function resolveWeek(mixed $week): ?CarbonInterface
+    {
+        if (! is_string($week) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $week) !== 1) {
+            return null;
+        }
+
+        $date = Carbon::createFromFormat('!Y-m-d', $week);
+
+        if ($date === false || $date->toDateString() !== $week) {
+            return null;
+        }
+
+        return $date->startOfWeek(CarbonInterface::MONDAY);
+    }
+
+    /**
+     * "16 – 22 November 2026", "30 November – 6 Desember 2026", atau "29 Desember 2026 – 4 Januari 2027".
+     */
+    private function weekRangeLabel(CarbonInterface $start, CarbonInterface $end): string
+    {
+        $start = $start->copy()->locale('id');
+        $end = $end->copy()->locale('id');
+
+        $startLabel = match (true) {
+            $start->year !== $end->year => $start->translatedFormat('j F Y'),
+            $start->month !== $end->month => $start->translatedFormat('j F'),
+            default => (string) $start->day,
+        };
+
+        return $startLabel.' – '.$end->translatedFormat('j F Y');
+    }
+
+    /**
+     * Baris matriks grooming: satu baris per jam mulai slot dalam minggu ini, satu sel per hari.
+     *
+     * @param  Collection<int, CarbonInterface>  $days
+     * @param  array{tab: string, week: string}  $pageQuery
+     * @return list<array{kunci: string, label: string, sel: list<array<string, mixed>>}>
+     */
+    private function groomingRows(ScheduleSetting $setting, Collection $days, array $pageQuery): array
+    {
+        $availabilityPerDay = [];
+
+        foreach ($days as $day) {
+            $availability = $setting->groomingAvailability($day);
+
+            $availabilityPerDay[$day->toDateString()] = [
+                'buka' => $setting->openingHoursFor($day)['buka'],
+                'slot' => collect($availability['slot'])->keyBy('jam'),
+            ];
+        }
+
+        $times = collect($availabilityPerDay)
+            ->flatMap(fn (array $availability) => $availability['slot']->keys())
+            ->unique()
+            ->sort()
+            ->values();
+
+        return $times->map(fn (string $time): array => [
+            'kunci' => $time,
+            'label' => str_replace(':', '.', $time),
+            'sel' => $days->map(function (CarbonInterface $day) use ($availabilityPerDay, $time, $pageQuery): array {
+                $date = $day->toDateString();
+                $slot = $availabilityPerDay[$date]['slot']->get($time);
+
+                $cell = [
+                    'layanan' => 'grooming',
+                    'tanggal' => $date,
+                    'jam' => $time,
+                    'jenis_hewan' => null,
+                    'judul' => str_replace(':', '.', $time),
+                    'kapasitas' => (int) ($slot['kuota'] ?? 0),
+                    'terisi' => (int) ($slot['terisi'] ?? 0),
+                    'sisa' => (int) ($slot['sisa'] ?? 0),
+                    'lewat' => $day->lt(today()) || (bool) ($slot['lewat'] ?? false),
+                    'url' => route('admin.jadwal.index', $pageQuery + ['modal' => 'slot', 'tanggal' => $date, 'jam' => $time]),
+                ];
+
+                [$cell['status'], $cell['catatan']] = match (true) {
+                    ! $availabilityPerDay[$date]['buka'] => ['tutup', 'Hari libur'],
+                    $slot === null => ['tutup', 'Di luar jam buka'],
+                    $slot['tutup'] => ['tutup', 'Ditutup admin'],
+                    $slot['sisa'] === 0 => ['penuh', null],
+                    default => ['tersedia', null],
+                };
+
+                return $cell;
+            })->all(),
+        ])->all();
+    }
+
+    /**
+     * Baris matriks pet hotel: satu baris per jenis kandang, satu sel per hari (hewan menginap).
+     *
+     * @param  Collection<int, CarbonInterface>  $days
+     * @param  Collection<int, ScheduleClosure>  $weekClosures
+     * @param  array{tab: string, week: string}  $pageQuery
+     * @return list<array{kunci: string, label: string, sel: list<array<string, mixed>>}>
+     */
+    private function petHotelRows(ScheduleSetting $setting, Collection $days, Collection $weekClosures, array $pageQuery): array
+    {
+        $weekStart = $days->first()->toDateString();
+        $weekEnd = $days->last()->toDateString();
+
+        $stays = Reservation::query()
+            ->holdingQuota()
+            ->kategori('pet-hotel')
+            ->whereDate('tanggal', '<=', $weekEnd)
+            ->where(fn ($query) => $query
+                ->whereDate('tanggal_checkout', '>', $weekStart)
+                ->orWhere(fn ($query) => $query->whereNull('tanggal_checkout')->whereDate('tanggal', '>=', $weekStart)))
+            ->get(['id', 'tanggal', 'tanggal_checkout', 'jenis_hewan']);
+
+        $capacities = ['kucing' => $setting->kapasitas_kucing, 'anjing' => $setting->kapasitas_anjing];
+        $rows = [];
+
+        foreach ($capacities as $animal => $defaultCapacity) {
+            $rows[] = [
+                'kunci' => $animal,
+                'label' => 'Kandang '.$animal,
+                'sel' => $days->map(function (CarbonInterface $day) use ($animal, $defaultCapacity, $stays, $weekClosures, $pageQuery): array {
+                    $date = $day->toDateString();
+                    $cageClosure = $weekClosures->first(fn (ScheduleClosure $closure) => $closure->tanggal->toDateString() === $date
+                        && $closure->layanan === 'pet_hotel'
+                        && $closure->jenis_hewan === $animal);
+                    $isDayClosed = $this->fullDayClosureFor($weekClosures, $date, 'pet_hotel') !== null;
+
+                    $capacity = $cageClosure?->kuota ?? $defaultCapacity;
+                    $occupied = $stays
+                        ->filter(fn (Reservation $stay) => $stay->jenis_hewan === $animal
+                            && $stay->tanggal->toDateString() <= $date
+                            && ($stay->tanggal_checkout === null
+                                ? $stay->tanggal->toDateString() === $date
+                                : $stay->tanggal_checkout->toDateString() > $date))
+                        ->count();
+                    $remaining = max(0, $capacity - $occupied);
+
+                    return [
+                        'layanan' => 'pet_hotel',
+                        'tanggal' => $date,
+                        'jam' => null,
+                        'jenis_hewan' => $animal,
+                        'judul' => 'Kandang '.$animal,
+                        'kapasitas' => $capacity,
+                        'terisi' => $occupied,
+                        'sisa' => $remaining,
+                        'lewat' => $day->lt(today()),
+                        'status' => match (true) {
+                            $isDayClosed || (bool) $cageClosure?->tutup => 'tutup',
+                            $remaining === 0 => 'penuh',
+                            default => 'tersedia',
+                        },
+                        'catatan' => $isDayClosed || (bool) $cageClosure?->tutup ? 'Ditutup admin' : null,
+                        'url' => route('admin.jadwal.index', $pageQuery + ['modal' => 'slot', 'tanggal' => $date, 'jenis' => $animal]),
+                    ];
+                })->all(),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Sel matriks yang diminta lewat ?tanggal= dan ?jam= (grooming) / ?jenis= (pet hotel).
+     *
+     * @param  list<array{kunci: string, label: string, sel: list<array<string, mixed>>}>  $rows
+     * @return array<string, mixed>|null
+     */
+    private function findSelectedSlot(Request $request, array $rows): ?array
+    {
+        $date = $request->query('tanggal');
+        $rowKey = $request->query('jam') ?? $request->query('jenis');
+
+        foreach ($rows as $row) {
+            if ($row['kunci'] !== $rowKey) {
+                continue;
+            }
+
+            foreach ($row['sel'] as $cell) {
+                if ($cell['tanggal'] === $date) {
+                    return $cell;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Penutupan / override kuota khusus satu sel (slot jam grooming atau jenis kandang pet hotel).
+     *
+     * @param  Collection<int, ScheduleClosure>  $weekClosures
+     * @param  array<string, mixed>  $slot
+     */
+    private function closureForSlot(Collection $weekClosures, array $slot): ?ScheduleClosure
+    {
+        return $weekClosures->first(fn (ScheduleClosure $closure) => $closure->tanggal->toDateString() === $slot['tanggal']
+            && $closure->layanan === $slot['layanan']
+            && ScheduleSetting::toHourMinute($closure->jam) === $slot['jam']
+            && $closure->jenis_hewan === $slot['jenis_hewan']);
+    }
+
+    /**
+     * Penutupan satu tanggal penuh untuk layanan tersebut (atau "both").
+     *
+     * @param  Collection<int, ScheduleClosure>  $weekClosures
+     */
+    private function fullDayClosureFor(Collection $weekClosures, string $date, string $service): ?ScheduleClosure
+    {
+        return $weekClosures->first(fn (ScheduleClosure $closure) => $closure->tanggal->toDateString() === $date
+            && in_array($closure->layanan, [$service, 'both'], true)
+            && $closure->isTutupTanggal());
     }
 }
