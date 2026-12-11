@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class PengaturanController extends Controller
@@ -68,25 +69,46 @@ class PengaturanController extends Controller
     public function updatePayment(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
-            'dp_deadline' => ['required', 'string', 'max:255'],
             'bank_account' => ['required', 'string', 'max:255'],
+            'qris_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_qris' => ['nullable', 'boolean'],
             'automatic_cancellation' => ['nullable', 'boolean'],
         ], [
-            'dp_deadline.required' => 'Batas waktu bayar wajib diisi.',
             'bank_account.required' => 'Rekening tujuan wajib diisi.',
+            'qris_image.image' => 'File QRIS harus berupa gambar.',
+            'qris_image.mimes' => 'Format gambar QRIS harus JPG, PNG, atau WEBP.',
+            'qris_image.max' => 'Ukuran gambar QRIS maksimal 2 MB.',
         ]);
 
         $setting = Setting::current();
+        $qrisPath = $setting->qris_image;
+
+        if ($request->boolean('remove_qris') && $qrisPath) {
+            if (str_starts_with($qrisPath, 'storage/')) {
+                Storage::disk('public')->delete(substr($qrisPath, 8));
+            }
+            $qrisPath = null;
+        }
+
+        if ($request->hasFile('qris_image')) {
+            if ($qrisPath && str_starts_with($qrisPath, 'storage/')) {
+                Storage::disk('public')->delete(substr($qrisPath, 8));
+            }
+
+            $stored = $request->file('qris_image')->store('settings', 'public');
+            $qrisPath = 'storage/' . $stored;
+        }
+
         $setting->update([
-            'dp_deadline' => $validated['dp_deadline'],
             'bank_account' => $validated['bank_account'],
+            'qris_image' => $qrisPath,
             'automatic_cancellation' => $request->boolean('automatic_cancellation'),
         ]);
 
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
                 'message' => 'Pengaturan pembayaran DP berhasil diperbarui.',
-                'data' => $setting,
+                'data' => $setting->fresh(),
             ]);
         }
 
@@ -107,13 +129,18 @@ class PengaturanController extends Controller
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
 
-        $admin = $request->user() ?? User::firstOrCreate(
-            ['email' => 'julio@hugopetshop.id'],
-            [
-                'name' => 'Julio Adinugroho',
-                'password' => Hash::make('password'),
-            ]
-        );
+        /** @var User|null $admin */
+        $admin = $request->user();
+
+        if (! $admin) {
+            $admin = User::query()->firstOrCreate(
+                ['email' => 'julio@hugopetshop.id'],
+                [
+                    'name' => 'Julio Adinugroho',
+                    'password' => Hash::make('password'),
+                ]
+            );
+        }
 
         if (! Hash::check($validated['current_password'], $admin->password)) {
             throw ValidationException::withMessages([

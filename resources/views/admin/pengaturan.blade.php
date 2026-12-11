@@ -132,7 +132,7 @@
                             </div>
                         </form>
 
-                        <form action="{{ route('admin.pengaturan.payment') }}" method="POST"
+                        <form action="{{ route('admin.pengaturan.payment') }}" method="POST" enctype="multipart/form-data"
                             class="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5">
                             @csrf
                             @method('PUT')
@@ -141,17 +141,43 @@
 
                             <div class="flex flex-col gap-4">
                                 <div class="flex flex-col gap-2">
-                                    <label for="dp-deadline" class="text-dashboard-label font-medium text-text-secondary">Batas waktu bayar</label>
-                                    <input id="dp-deadline" name="dp_deadline" type="text"
-                                        value="{{ old('dp_deadline', $setting->dp_deadline) }}" required
-                                        class="h-10 w-full rounded-md border border-border-default bg-bg-surface px-3 text-dashboard-body text-text-primary focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-action-primary/30">
-                                </div>
-
-                                <div class="flex flex-col gap-2">
                                     <label for="bank-account" class="text-dashboard-label font-medium text-text-secondary">Rekening tujuan</label>
                                     <input id="bank-account" name="bank_account" type="text"
                                         value="{{ old('bank_account', $setting->bank_account) }}" required
                                         class="h-10 w-full rounded-md border border-border-default bg-bg-surface px-3 text-dashboard-body text-text-primary focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-action-primary/30">
+                                </div>
+
+                                <div class="flex flex-col gap-2">
+                                    <label for="qris-image" class="text-dashboard-label font-medium text-text-secondary">Kode QRIS pembayaran</label>
+
+                                    @if ($setting->qris_image)
+                                        <div class="flex items-center gap-4 rounded-md border border-border-default bg-bg-subtle p-3">
+                                            <img
+                                                src="{{ asset($setting->qris_image) }}"
+                                                alt="QRIS {{ $setting->shop_name }}"
+                                                class="size-24 shrink-0 rounded-md border border-border-default bg-bg-surface object-contain p-1"
+                                            >
+                                            <div class="flex min-w-0 flex-col gap-1.5">
+                                                <p class="text-dashboard-body-strong font-semibold text-text-primary">
+                                                    QRIS aktif terpasang
+                                                </p>
+                                                <p class="text-dashboard-label text-text-tertiary">
+                                                    Pilih file baru di bawah jika ingin mengganti kode QRIS.
+                                                </p>
+                                                <label class="mt-0.5 inline-flex cursor-pointer items-center gap-2 text-dashboard-label font-medium text-status-cancelled-fg">
+                                                    <input type="checkbox" name="remove_qris" value="1" class="rounded border-border-default">
+                                                    <span>Hapus gambar QRIS saat ini</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <input id="qris-image" name="qris_image" type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        class="w-full rounded-md border border-border-default bg-bg-surface px-3 py-2 text-dashboard-label text-text-secondary file:mr-3 file:rounded-pill file:border-0 file:bg-bg-subtle file:px-3 file:py-1 file:text-ui-caption file:font-semibold file:text-text-primary focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-action-primary/30">
+                                    <p class="text-dashboard-label text-text-tertiary">
+                                        Format JPG, PNG, atau WEBP (maks. 2 MB). Otomatis tampil di halaman pembayaran pelanggan.
+                                    </p>
                                 </div>
 
                                 <div class="flex items-center justify-between gap-3">
