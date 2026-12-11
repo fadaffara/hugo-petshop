@@ -74,88 +74,203 @@
                     </div>
                 </section>
 
-                <section class="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5" aria-labelledby="slot-title">
-                    <div class="flex flex-wrap items-baseline justify-between gap-2">
-                        <h2 id="slot-title" class="text-dashboard-section-title font-semibold text-text-primary">Jam tersedia</h2>
-                        @unless ($isClosed)
-                            <p class="text-dashboard-label text-text-secondary">{{ $availableSlotCount }} dari {{ count($slots) }} jam masih bisa dipesan</p>
-                        @endunless
+                @if (session('success'))
+                    <div role="status" class="rounded-md border border-status-approved-fg/30 bg-status-approved-bg px-4 py-3 text-dashboard-body font-medium text-status-approved-fg" data-booking-success>
+                        {{ session('success') }}
                     </div>
+                @endif
 
-                    @if ($isClosed)
-                        <p role="status" class="rounded-md bg-status-cancelled-bg px-4 py-6 text-center text-dashboard-body font-medium text-status-cancelled-fg" data-closed>
-                            Grooming tutup pada tanggal ini{{ $closedReason ? ': ' . $closedReason : '' }}. Silakan pilih tanggal lain.
-                        </p>
-                    @else
-                        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                            @foreach ($slots as $slot)
-                                @php
-                                    $slotStatus = match (true) {
-                                        $slot['tutup'] => 'Tutup',
-                                        $slot['lewat'] => 'Lewat',
-                                        $slot['sisa'] === 0 => 'Penuh',
-                                        default => 'Sisa ' . $slot['sisa'],
-                                    };
-                                @endphp
-                                <li
-                                    data-slot="{{ $slot['jam'] }}"
-                                    @class([
-                                        'flex flex-col gap-1 rounded-md border p-4',
-                                        'border-border-strong bg-bg-surface' => $slot['tersedia'],
-                                        'border-border-default bg-bg-subtle text-text-tertiary' => ! $slot['tersedia'],
-                                    ])
-                                >
-                                    <span @class([
-                                        'font-display text-desktop-h3 font-bold',
-                                        'text-text-primary' => $slot['tersedia'],
-                                    ])>{{ $slot['label'] }}</span>
-                                    <span @class([
-                                        'text-dashboard-label font-medium',
-                                        'text-status-approved-fg' => $slot['tersedia'],
-                                    ])>{{ $slotStatus }}</span>
-                                </li>
+                @if ($errors->any())
+                    <div role="alert" class="rounded-md border border-status-cancelled-fg/30 bg-status-cancelled-bg px-4 py-3 text-dashboard-body text-status-cancelled-fg">
+                        <ul class="list-disc pl-5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
                             @endforeach
                         </ul>
-                    @endif
-                </section>
+                    </div>
+                @endif
 
-                <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-                    <section class="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5" aria-labelledby="service-title">
-                        <h2 id="service-title" class="text-dashboard-section-title font-semibold text-text-primary">Paket grooming</h2>
+                <form action="{{ route('grooming.store') }}" method="POST" class="flex flex-col gap-6" data-booking-form>
+                    @csrf
+                    <input type="hidden" name="tanggal" value="{{ $selectedDate }}">
 
-                        @forelse ($services as $service)
-                            <article class="flex items-start justify-between gap-3 rounded-md border border-border-default p-4">
-                                <div class="flex min-w-0 flex-col gap-1">
-                                    <p class="text-dashboard-body-strong font-semibold text-text-primary">{{ $service->name }}</p>
-                                    <p class="text-dashboard-label text-text-secondary">
-                                        {{ collect([$service->target_pet, $service->duration_note])->filter()->implode(' · ') }}
-                                    </p>
-                                    @if (! empty($service->features))
-                                        <p class="text-dashboard-label text-text-tertiary">{{ implode(', ', $service->features) }}</p>
-                                    @endif
-                                </div>
-                                <p class="shrink-0 text-dashboard-body-strong font-semibold text-text-accent">{{ $formatRupiah($service->price) }}</p>
-                            </article>
-                        @empty
-                            <p class="rounded-md bg-bg-subtle px-4 py-6 text-center text-dashboard-body text-text-secondary">Belum ada paket grooming aktif.</p>
-                        @endforelse
-                    </section>
+                    <fieldset class="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <legend class="contents">
+                                <span class="text-dashboard-section-title font-semibold text-text-primary">1. Pilih jam</span>
+                            </legend>
+                            @unless ($isClosed)
+                                <p class="text-dashboard-label text-text-secondary">{{ $availableSlotCount }} dari {{ count($slots) }} jam masih bisa dipesan</p>
+                            @endunless
+                        </div>
 
-                    <section class="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5" aria-labelledby="pet-title">
-                        <h2 id="pet-title" class="text-dashboard-section-title font-semibold text-text-primary">Anabul kamu</h2>
-
-                        @forelse ($pets as $pet)
-                            <article class="flex items-center justify-between gap-3 rounded-md border border-border-default p-4">
-                                <p class="text-dashboard-body-strong font-semibold text-text-primary">{{ $pet->name }}</p>
-                                <p class="text-dashboard-label text-text-secondary">{{ $pet->species }} · {{ $pet->weight }}</p>
-                            </article>
-                        @empty
-                            <p class="rounded-md bg-bg-subtle px-4 py-6 text-center text-dashboard-body text-text-secondary">
-                                {{ auth()->check() ? 'Belum ada anabul terdaftar.' : 'Masuk untuk melihat anabul kamu.' }}
+                        @if ($isClosed)
+                            <p role="status" class="rounded-md bg-status-cancelled-bg px-4 py-6 text-center text-dashboard-body font-medium text-status-cancelled-fg" data-closed>
+                                Grooming tutup pada tanggal ini{{ $closedReason ? ': ' . $closedReason : '' }}. Silakan pilih tanggal lain.
                             </p>
-                        @endforelse
-                    </section>
-                </div>
+                        @else
+                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                                @foreach ($slots as $slot)
+                                    @php
+                                        $slotStatus = match (true) {
+                                            $slot['tutup'] => 'Tutup',
+                                            $slot['lewat'] => 'Lewat',
+                                            $slot['sisa'] === 0 => 'Penuh',
+                                            default => 'Sisa ' . $slot['sisa'],
+                                        };
+                                    @endphp
+                                    <label
+                                        data-slot="{{ $slot['jam'] }}"
+                                        @class([
+                                            'flex items-start justify-between gap-2 rounded-md border p-4',
+                                            'cursor-pointer border-border-default bg-bg-surface hover:border-border-strong has-checked:border-border-strong has-checked:bg-bg-muted' => $slot['tersedia'],
+                                            'cursor-not-allowed border-border-default bg-bg-subtle text-text-tertiary' => ! $slot['tersedia'],
+                                        ])
+                                    >
+                                        <span class="flex flex-col gap-1">
+                                            <span @class([
+                                                'font-display text-desktop-h3 font-bold',
+                                                'text-text-primary' => $slot['tersedia'],
+                                            ])>{{ $slot['label'] }}</span>
+                                            <span @class([
+                                                'text-dashboard-label font-medium',
+                                                'text-status-approved-fg' => $slot['tersedia'],
+                                            ])>{{ $slotStatus }}</span>
+                                        </span>
+                                        <input
+                                            type="radio"
+                                            name="jam"
+                                            value="{{ $slot['jam'] }}"
+                                            aria-label="Jam {{ $slot['label'] }}"
+                                            @checked(old('jam') === $slot['jam'])
+                                            @disabled(! $slot['tersedia'])
+                                            class="mt-1 size-4 accent-action-primary"
+                                        >
+                                    </label>
+                                @endforeach
+                            </div>
+                        @endif
+                    </fieldset>
+
+                    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+                        <fieldset class="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5">
+                            <legend class="contents">
+                                <span class="text-dashboard-section-title font-semibold text-text-primary">2. Pilih paket</span>
+                            </legend>
+
+                            @forelse ($services as $service)
+                                <label class="flex cursor-pointer items-start justify-between gap-3 rounded-md border border-border-default p-4 hover:border-border-strong has-checked:border-border-strong has-checked:bg-bg-muted">
+                                    <span class="flex min-w-0 items-start gap-3">
+                                        <input
+                                            type="radio"
+                                            name="service_id"
+                                            value="{{ $service->id }}"
+                                            @checked((string) old('service_id') === (string) $service->id)
+                                            class="mt-1 size-4 shrink-0 accent-action-primary"
+                                        >
+                                        <span class="flex min-w-0 flex-col gap-1">
+                                            <span class="text-dashboard-body-strong font-semibold text-text-primary">{{ $service->name }}</span>
+                                            <span class="text-dashboard-label text-text-secondary">
+                                                {{ collect([$service->target_pet, $service->duration_note])->filter()->implode(' · ') }}
+                                            </span>
+                                            @if (! empty($service->features))
+                                                <span class="text-dashboard-label text-text-tertiary">{{ implode(', ', $service->features) }}</span>
+                                            @endif
+                                        </span>
+                                    </span>
+                                    <span class="flex shrink-0 flex-col items-end gap-1">
+                                        <span class="text-dashboard-body-strong font-semibold text-text-accent">{{ $formatRupiah($service->price) }}</span>
+                                        @if ($service->dp_amount > 0)
+                                            <span class="text-dashboard-label text-text-tertiary">DP {{ $formatRupiah(min($service->dp_amount, $service->price)) }}</span>
+                                        @endif
+                                    </span>
+                                </label>
+                            @empty
+                                <p class="rounded-md bg-bg-subtle px-4 py-6 text-center text-dashboard-body text-text-secondary">Belum ada paket grooming aktif.</p>
+                            @endforelse
+                        </fieldset>
+
+                        <fieldset class="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5">
+                            <legend class="contents">
+                                <span class="text-dashboard-section-title font-semibold text-text-primary">3. Pilih anabul</span>
+                            </legend>
+
+                            @forelse ($pets as $pet)
+                                <label class="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border-default p-4 hover:border-border-strong has-checked:border-border-strong has-checked:bg-bg-muted">
+                                    <span class="flex items-center gap-3">
+                                        <input
+                                            type="radio"
+                                            name="pet_id"
+                                            value="{{ $pet->id }}"
+                                            @checked((string) old('pet_id') === (string) $pet->id || $pets->count() === 1)
+                                            class="size-4 shrink-0 accent-action-primary"
+                                        >
+                                        <span class="text-dashboard-body-strong font-semibold text-text-primary">{{ $pet->name }}</span>
+                                    </span>
+                                    <span class="text-dashboard-label text-text-secondary">{{ $pet->species }} · {{ $pet->weight }}</span>
+                                </label>
+                            @empty
+                                <p class="rounded-md bg-bg-subtle px-4 py-6 text-center text-dashboard-body text-text-secondary">
+                                    {{ auth()->check() ? 'Belum ada anabul terdaftar. Tambahkan anabul dulu di menu Anabul Saya.' : 'Masuk untuk melihat anabul kamu.' }}
+                                </p>
+                            @endforelse
+                        </fieldset>
+                    </div>
+
+                    @auth
+                        <fieldset class="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-5">
+                            <legend class="contents">
+                                <span class="text-dashboard-section-title font-semibold text-text-primary">4. Kontak &amp; skrining</span>
+                            </legend>
+
+                            <x-input
+                                name="no_hp_pemilik"
+                                label="Nomor HP / WhatsApp"
+                                type="tel"
+                                :value="auth()->user()->phone"
+                                placeholder="0812-3456-7890"
+                                maxlength="20"
+                                required
+                                wrapper-class="sm:max-w-sm"
+                                :state="$errors->has('no_hp_pemilik') ? 'error' : 'default'"
+                            >
+                                <x-slot:leadingIcon><img src="{{ asset('images/design-system/user.svg') }}" alt=""></x-slot:leadingIcon>
+                            </x-input>
+
+                            <div class="flex flex-col gap-2">
+                                @foreach (['ada_kutu' => 'Anabul sedang ada kutu / caplak', 'galak_agresif' => 'Anabul mudah galak atau agresif saat dipegang'] as $field => $label)
+                                    <label class="inline-flex items-center gap-2 text-dashboard-body text-text-primary">
+                                        <input type="hidden" name="{{ $field }}" value="0">
+                                        <input type="checkbox" name="{{ $field }}" value="1" @checked(old($field) === '1') class="size-4 accent-action-primary">
+                                        {{ $label }}
+                                    </label>
+                                @endforeach
+                            </div>
+
+                            <div class="flex flex-col gap-2">
+                                <label for="catatan-pemilik" class="text-ui-label font-semibold text-text-primary">Catatan untuk groomer (opsional)</label>
+                                <textarea
+                                    id="catatan-pemilik"
+                                    name="catatan_pemilik"
+                                    rows="3"
+                                    maxlength="500"
+                                    placeholder="Contoh: takut hair dryer, alergi sampo wangi"
+                                    class="w-full rounded-md border border-border-default bg-bg-surface px-4 py-3 text-desktop-body-m text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-action-primary/30"
+                                >{{ old('catatan_pemilik') }}</textarea>
+                            </div>
+                        </fieldset>
+                    @endauth
+
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                        @auth
+                            <x-button type="submit" :disabled="$isClosed || $availableSlotCount === 0 || $services->isEmpty() || $pets->isEmpty()">
+                                Kirim reservasi
+                            </x-button>
+                        @else
+                            <x-button :href="route('login')">Masuk untuk memesan</x-button>
+                        @endauth
+                    </div>
+                </form>
             </main>
         </div>
     </body>

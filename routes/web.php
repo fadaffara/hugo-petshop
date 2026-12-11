@@ -129,3 +129,6 @@ Route::prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
 });
 
 Route::get('/grooming/pesan', [GroomingController::class, 'create'])->name('grooming.create');
+Route::post('/grooming/pesan', [GroomingController::class, 'store'])
+    ->middleware(['auth', 'role:user'])
+    ->name('grooming.store');

@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * Reservasi Grooming (tanggal + jam) atau Pet Hotel (tanggal check-in .. tanggal_checkout).
@@ -33,6 +35,7 @@ class Reservation extends Model
     ];
 
     protected $fillable = [
+        'kode_booking',
         'user_id',
         'pet_id',
         'service_id',
@@ -172,6 +175,18 @@ class Reservation extends Model
                         });
                 });
         });
+    }
+
+    /**
+     * Kode booking unik, mis. "GRM-261215-7K3Q" (prefix layanan, tanggal layanan, 4 karakter acak).
+     */
+    public static function generateKodeBooking(string $prefix, CarbonInterface $serviceDate): string
+    {
+        do {
+            $code = sprintf('%s-%s-%s', $prefix, $serviceDate->format('ymd'), Str::upper(Str::random(4)));
+        } while (static::query()->where('kode_booking', $code)->exists());
+
+        return $code;
     }
 
     public function labelStatus(): string

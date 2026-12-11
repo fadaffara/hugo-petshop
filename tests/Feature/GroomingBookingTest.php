@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Pet;
 use App\Models\Reservation;
 use App\Models\ScheduleClosure;
 use App\Models\ScheduleSetting;
@@ -210,4 +211,213 @@ test('page lists active grooming packages and only the signed in user pets', fun
         ->assertSee('Luna')
         ->assertSee('Kucing · 3 kg')
         ->assertDontSee('Bruno');
+});
+
+/**
+ * @return array{0: User, 1: Pet, 2: Service}
+ */
+function groomingBookingFixture(): array
+{
+    $customer = User::factory()->create(['role' => 'user', 'phone' => '081234567890']);
+    $pet = $customer->pets()->create([
+        'name' => 'Luna',
+        'species' => 'Kucing',
+        'gender' => 'Betina',
+        'breed' => 'Persia',
+        'age_years' => 2,
+        'weight_kg' => 3.5,
+        'hotel_size' => 'Kucing',
+    ]);
+    $service = Service::create([
+        'name' => 'Paket Kucing',
+        'category' => 'grooming',
+        'target_pet' => 'Kucing',
+        'price' => 65000,
+        'dp_amount' => 20000,
+    ]);
+
+    return [$customer, $pet, $service];
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function groomingBookingPayload(Pet $pet, Service $service, array $overrides = []): array
+{
+    return array_replace([
+        'service_id' => $service->id,
+        'pet_id' => $pet->id,
+        'tanggal' => '2026-12-15',
+        'jam' => '10:00',
+        'no_hp_pemilik' => '0812-3456-7890',
+        'ada_kutu' => '0',
+        'galak_agresif' => '0',
+        'catatan_pemilik' => 'Takut hair dryer',
+    ], $overrides);
+}
+
+test('customer can book a grooming slot with booking code, cost, and deposit', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+
+    $response = $this->actingAs($customer)
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service));
+
+    $response->assertRedirect(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success', fn (string $message) => str_contains($message, 'Bayar DP Rp 20.000'));
+
+    $reservation = Reservation::query()->sole();
+
+    expect($reservation->kode_booking)->toMatch('/^GRM-261215-[A-Z0-9]{4}$/')
+        ->and($response->getSession()->get('kode_booking'))->toBe($reservation->kode_booking)
+        ->and($reservation->user_id)->toBe($customer->id)
+        ->and($reservation->pet_id)->toBe($pet->id)
+        ->and($reservation->service_id)->toBe($service->id)
+        ->and($reservation->tanggal->toDateString())->toBe('2026-12-15')
+        ->and(substr((string) $reservation->jam, 0, 5))->toBe('10:00')
+        ->and($reservation->nama_hewan)->toBe('Luna')
+        ->and($reservation->jenis_hewan)->toBe('kucing')
+        ->and($reservation->jenis_kelamin)->toBe('betina')
+        ->and($reservation->nama_pemilik)->toBe($customer->name)
+        ->and($reservation->no_hp_pemilik)->toBe('0812-3456-7890')
+        ->and($reservation->total_biaya)->toBe(65000)
+        ->and($reservation->nominal_dp)->toBe(20000)
+        ->and($reservation->sisa_bayar)->toBe(45000)
+        ->and($reservation->dp_persen)->toBe(31)
+        ->and($reservation->status)->toBe(Reservation::MENUNGGU_PEMBAYARAN)
+        ->and($reservation->batas_bayar_at->equalTo(now()->addHours(2)))->toBeTrue()
+        ->and($reservation->catatan_pemilik)->toBe('Takut hair dryer')
+        ->and($reservation->perlu_pertimbangan)->toBeFalse();
+
+    $slots = slotsByTime($this->get(route('grooming.create', ['tanggal' => '2026-12-15']))->viewData('slots'));
+
+    expect($slots['10:00']['sisa'])->toBe(3);
+});
+
+test('a package without deposit is approved immediately and screening concerns are flagged', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+    $service->update(['dp_amount' => 0]);
+
+    $this->actingAs($customer)
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, ['ada_kutu' => '1']))
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success', fn (string $message) => str_contains($message, 'langsung disetujui'));
+
+    $reservation = Reservation::query()->sole();
+
+    expect($reservation->status)->toBe(Reservation::DISETUJUI)
+        ->and($reservation->nominal_dp)->toBe(0)
+        ->and($reservation->sisa_bayar)->toBe(65000)
+        ->and($reservation->batas_bayar_at)->toBeNull()
+        ->and($reservation->ada_kutu)->toBeTrue()
+        ->and($reservation->perlu_pertimbangan)->toBeTrue();
+});
+
+test('booking is rejected when the date is closed', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+    ScheduleClosure::create(['tanggal' => '2026-12-15', 'layanan' => 'both', 'tutup' => true, 'alasan' => 'Libur nasional']);
+
+    $this->actingAs($customer)
+        ->from(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service))
+        ->assertRedirect(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->assertSessionHasErrors(['tanggal' => 'Grooming tutup pada tanggal ini: Libur nasional. Pilih tanggal lain.']);
+
+    expect(Reservation::query()->count())->toBe(0);
+});
+
+test('booking is rejected when the slot quota is full', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+
+    foreach (range(1, 4) as $_) {
+        createGroomingReservation($service, '2026-12-15', '10:00', Reservation::DISETUJUI);
+    }
+
+    $this->actingAs($customer)
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service))
+        ->assertSessionHasErrors(['jam' => 'Jam 10.00 sudah penuh. Pilih jam lain.']);
+
+    expect(Reservation::query()->count())->toBe(4);
+});
+
+test('the last seat of a slot can only be booked once', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+    ScheduleClosure::create(['tanggal' => '2026-12-15', 'layanan' => 'grooming', 'jam' => '10:00', 'tutup' => false, 'kuota' => 1]);
+
+    $this->actingAs($customer)
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($customer)
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service))
+        ->assertSessionHasErrors(['jam' => 'Jam 10.00 sudah penuh. Pilih jam lain.']);
+
+    expect(Reservation::query()->count())->toBe(1);
+});
+
+test('booking is rejected for closed, past, or unknown slot times', function (array $overrides, string $expectedError) {
+    [$customer, $pet, $service] = groomingBookingFixture();
+    ScheduleClosure::create(['tanggal' => '2026-12-15', 'layanan' => 'grooming', 'jam' => '13:00', 'tutup' => true]);
+    $this->travelTo(Carbon::parse('2026-12-14 10:30:00'));
+
+    $this->actingAs($customer)
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, $overrides))
+        ->assertSessionHasErrors(['jam' => $expectedError]);
+
+    expect(Reservation::query()->count())->toBe(0);
+})->with([
+    'closed slot' => [['jam' => '13:00'], 'Jam 13.00 ditutup. Pilih jam lain.'],
+    'slot already started today' => [['tanggal' => '2026-12-14', 'jam' => '10:00'], 'Jam 10.00 sudah lewat. Pilih jam lain.'],
+    'time outside the slot list' => [['jam' => '12:00'], 'Jam 12.00 bukan jadwal grooming pada tanggal ini.'],
+]);
+
+test('booking validates package, pet ownership, date, and input format', function (Closure $makeOverrides, string $errorField) {
+    [$customer, $pet, $service] = groomingBookingFixture();
+
+    $this->actingAs($customer)
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service, $makeOverrides()))
+        ->assertSessionHasErrors($errorField);
+
+    expect(Reservation::query()->count())->toBe(0);
+})->with([
+    'inactive package' => [fn () => ['service_id' => Service::create(['name' => 'Lama', 'category' => 'grooming', 'price' => 50000, 'is_active' => false])->id], 'service_id'],
+    'pet hotel package' => [fn () => ['service_id' => Service::create(['name' => 'Hotel', 'category' => 'pet-hotel', 'price' => 40000])->id], 'service_id'],
+    'package for another species' => [fn () => ['service_id' => Service::create(['name' => 'Paket Anjing', 'category' => 'grooming', 'target_pet' => 'Anjing', 'price' => 75000])->id], 'service_id'],
+    'another customer pet' => [fn () => ['pet_id' => User::factory()->create(['role' => 'user'])->pets()->create(['name' => 'Bruno', 'species' => 'Anjing', 'gender' => 'Jantan', 'breed' => 'Golden', 'weight_kg' => 28, 'hotel_size' => 'Large (> 10 kg)'])->id], 'pet_id'],
+    'past date' => [fn () => ['tanggal' => '2026-12-13'], 'tanggal'],
+    'beyond booking window' => [fn () => ['tanggal' => '2027-01-14'], 'tanggal'],
+    'bad time format' => [fn () => ['jam' => '10.00'], 'jam'],
+    'missing phone' => [fn () => ['no_hp_pemilik' => ''], 'no_hp_pemilik'],
+    'bad phone' => [fn () => ['no_hp_pemilik' => 'telepon saya'], 'no_hp_pemilik'],
+]);
+
+test('guests are sent to login and admins cannot book', function () {
+    [, $pet, $service] = groomingBookingFixture();
+
+    $this->post(route('grooming.store'), groomingBookingPayload($pet, $service))
+        ->assertRedirect(route('login'));
+
+    $this->actingAs(User::factory()->create(['role' => 'admin']))
+        ->post(route('grooming.store'), groomingBookingPayload($pet, $service))
+        ->assertForbidden();
+
+    expect(Reservation::query()->count())->toBe(0);
+});
+
+test('booking form renders as a plain html form for a signed in customer', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+
+    $response = $this->actingAs($customer)
+        ->get(route('grooming.create', ['tanggal' => '2026-12-15']))
+        ->assertOk()
+        ->assertSee('action="'.route('grooming.store').'"', false)
+        ->assertSee('value="081234567890"', false)
+        ->assertSee('Kirim reservasi')
+        ->assertDontSee('<script', false);
+
+    expect($response->getContent())
+        ->toMatch('/name="tanggal"\s+value="2026-12-15"/')
+        ->toMatch('/name="jam"\s+value="10:00"/')
+        ->toMatch('/name="service_id"\s+value="'.$service->id.'"/')
+        ->toMatch('/name="pet_id"\s+value="'.$pet->id.'"/');
 });
