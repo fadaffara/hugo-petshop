@@ -17,6 +17,11 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /**
+     * Dipakai DatabaseSeeder untuk menandai akun admin.
+     */
+    public const ROLE_ADMIN = 'admin';
+
     protected function casts(): array
     {
         return [
@@ -28,6 +33,14 @@ class User extends Authenticatable
     public function pets(): HasMany
     {
         return $this->hasMany(Pet::class);
+    }
+
+    /**
+     * @return HasMany<Reservation, $this>
+     */
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(Reservation::class);
     }
 
     public function isAdmin(): bool

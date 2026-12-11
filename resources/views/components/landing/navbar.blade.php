@@ -4,7 +4,7 @@
         : route('login');
 @endphp
 
-<header data-scroll-spy-header class="sticky top-0 z-40 bg-bg-page/95 py-4 backdrop-blur-sm">
+<header data-scroll-spy-header class="sticky top-0 z-40 w-full bg-bg-page/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:px-10">
     <div class="mx-auto grid max-w-[1272px] grid-cols-[1fr_auto] items-center md:grid-cols-[1fr_auto_1fr]">
         <a href="#top" class="flex items-center gap-2.5 justify-self-start" aria-label="Hugo Petshop home">
             <span class="relative size-9 shrink-0 overflow-hidden rounded-pill bg-action-primary">

@@ -24,3 +24,11 @@ Route::prefix('pengaturan')->group(function () {
     Route::put('/pembayaran', [PengaturanController::class, 'updatePayment']);
     Route::put('/password', [PengaturanController::class, 'updatePassword']);
 });
+
+// ==========================================================
+// Daffa: Modul 3 (REST API jadwal & slot grooming, GET JSON)
+// ==========================================================
+use App\Http\Controllers\Api\JadwalApiController;
+
+Route::get('/jadwal', [JadwalApiController::class, 'index'])->name('api.jadwal.index');
+Route::get('/grooming/slots', [JadwalApiController::class, 'slots'])->name('api.grooming.slots');

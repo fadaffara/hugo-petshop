@@ -5,24 +5,25 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Pet extends Model
 {
     use HasFactory;
 
     protected $fillable = [
-    'user_id',
-    'name',
-    'species',
-    'gender',
-    'breed',
-    'age',
-    'age_months',
-    'weight_kg',
-    'hotel_size',
-    'photo_path',
-    'notes',
-];
+        'user_id',
+        'name',
+        'species',
+        'gender',
+        'breed',
+        'age',
+        'age_months',
+        'weight_kg',
+        'hotel_size',
+        'photo_path',
+        'notes',
+    ];
 
     protected $appends = ['age', 'weight'];
 
@@ -39,16 +40,24 @@ class Pet extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * @return HasMany<Reservation, $this>
+     */
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(Reservation::class);
+    }
+
     public function getAgeAttribute(): string
     {
-        return $this->age_years . ' tahun';
+        return $this->age_years.' tahun';
     }
 
     public function getWeightAttribute(): string
     {
         $formatted = rtrim(rtrim(number_format((float) $this->weight_kg, 2, ',', '.'), '0'), ',');
 
-        return $formatted . ' kg';
+        return $formatted.' kg';
     }
 
     public static function resolveHotelSize(string $species, float $weight): string

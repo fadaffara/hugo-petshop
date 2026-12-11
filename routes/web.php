@@ -1,16 +1,19 @@
 <?php
 
 use App\Http\Controllers\Admin\GaleriController;
+use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\PaketController;
 use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\PengaturanController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\GroomingController;
 use App\Http\Controllers\PetController;
 use App\Models\Gallery;
 use App\Models\Pet;
 use App\Models\Service;
 use App\Models\Setting;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
@@ -78,7 +81,7 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/dashboard', function () {
         $petsQuery = Pet::query();
         if (Schema::hasColumn('pets', 'user_id')) {
-            $petsQuery->where('user_id', auth()->id());
+            $petsQuery->where('user_id', Auth::id());
         }
 
         return view('user.dashboard', [
@@ -109,4 +112,28 @@ Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () 
     Route::put('/profil', [PengaturanController::class, 'updateProfile'])->name('profile');
     Route::put('/pembayaran', [PengaturanController::class, 'updatePayment'])->name('payment');
     Route::put('/password', [PengaturanController::class, 'updatePassword'])->name('password');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Daffa — Modul 3: Jadwal & Kuota, Pemesanan Grooming
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
+    Route::get('/', [JadwalController::class, 'index'])->name('index');
+    Route::put('/settings', [JadwalController::class, 'updateSettings'])->name('settings.update');
+    Route::put('/settings/grooming', [JadwalController::class, 'updateGroomingSettings'])->name('settings.grooming.update');
+    Route::put('/settings/pet-hotel', [JadwalController::class, 'updatePetHotelSettings'])->name('settings.pet-hotel.update');
+    Route::put('/slot', [JadwalController::class, 'updateSlot'])->name('slot.update');
+    Route::post('/closures/tanggal', [JadwalController::class, 'storeDateClosure'])->name('closures.dates.store');
+    Route::post('/closures', [JadwalController::class, 'storeClosure'])->name('closures.store');
+    Route::put('/closures/{closure}', [JadwalController::class, 'updateClosure'])->name('closures.update');
+    Route::delete('/closures/{closure}', [JadwalController::class, 'destroyClosure'])->name('closures.destroy');
+});
+
+Route::middleware(['auth', 'role:user'])->group(function () {
+    Route::get('/grooming/pesan', [GroomingController::class, 'create'])->name('grooming.create');
+    Route::post('/grooming/pesan', [GroomingController::class, 'store'])->name('grooming.store');
+    Route::post('/grooming/anabul', [GroomingController::class, 'storePet'])->name('grooming.pets.store');
 });

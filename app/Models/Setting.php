@@ -19,6 +19,7 @@ class Setting extends Model
         'sunday_last_grooming',
         'dp_deadline',
         'bank_account',
+        'qris_image',
         'automatic_cancellation',
     ];
 
@@ -42,8 +43,9 @@ class Setting extends Model
             'sunday_open' => '09.00',
             'sunday_close' => '17.00',
             'sunday_last_grooming' => '15.00',
-            'dp_deadline' => '2 jam setelah reservasi',
+            'dp_deadline' => '1 jam setelah reservasi',
             'bank_account' => 'BCA · 1234 5678 90 · a.n. Julio Adinugroho',
+            'qris_image' => null,
             'automatic_cancellation' => true,
         ]);
     }
