@@ -1,24 +1,25 @@
 @php
+    use App\Models\Reservation;
+    use Illuminate\Support\Facades\Route;
+    use Illuminate\Support\Str;
+
     $user = auth()->user();
     $firstName = $user ? explode(' ', trim($user->name))[0] : 'Pelanggan';
 
-    // Data placeholder untuk bagian reservasi (akan otomatis terhubung saat modul reservasi siap)
-    $pendingPayment = $pendingPayment ?? [
-        'code' => '#0247',
-        'service' => 'Pet Hotel',
-        'pet_name' => 'Bruno',
-        'deadline' => '6 Des 2026, 21.00',
-    ];
+    $pendingPayments = $pendingPayments ?? collect();
+    $firstPending = $pendingPayments->first();
 
-    $upcomingReservation = $upcomingReservation ?? [
-        'status' => 'Disetujui',
-        'title' => 'Grooming · Paket Kucing',
-        'pet_info' => 'Momo · Kucing · Persia',
-        'date' => 'Kamis, 10 Des 2026',
-        'time' => '11.00',
-        'code' => '#0246',
-        'remaining_payment' => 'Rp xx.xxx',
-    ];
+    $createReservationUrl = Route::has('grooming.create')
+        ? route('grooming.create')
+        : url('/#layanan');
+
+    $petHotelUrl = Route::has('pet-hotel.create')
+        ? route('pet-hotel.create')
+        : url('/#layanan');
+
+    $reservationListUrl = Route::has('reservasi.index')
+        ? route('reservasi.index')
+        : '#';
 @endphp
 
 <!DOCTYPE html>
@@ -27,7 +28,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Beranda — Hugo Petshop</title>
+    <title>Beranda &mdash; Hugo Petshop</title>
 
     {{-- Google Fonts (Outfit) & Fontshare (Cabinet Grotesk) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,9 +64,11 @@
                         <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
                         <path d="M9.5 17a2.5 2.5 0 0 0 5 0" />
                     </svg>
-                    <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill bg-marketplace-shopee px-1 text-[10px] font-bold text-text-inverse">
-                        {{ $unreadNotifications ?? 1 }}
-                    </span>
+                    @if (($unreadNotifications ?? 0) > 0)
+                        <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill bg-marketplace-shopee px-1 text-[10px] font-bold text-text-inverse">
+                            {{ $unreadNotifications }}
+                        </span>
+                    @endif
                 </button>
             </div>
 
@@ -80,7 +83,7 @@
                     </p>
                 </div>
 
-                <a href="#">
+                <a href="{{ $createReservationUrl }}">
                     <x-button
                         type="button"
                         variant="primary"
@@ -94,8 +97,22 @@
                 </a>
             </header>
 
-            {{-- Banner Peringatan Pembayaran DP --}}
-            @if ($pendingPayment)
+            {{-- Banner Peringatan Pembayaran DP (Muncul otomatis jika ada status menunggu_pembayaran) --}}
+            @if ($firstPending)
+                @php
+                    $pendingCode = $firstPending->kode_booking ?: ('#' . str_pad((string) $firstPending->id, 4, '0', STR_PAD_LEFT));
+                    $pendingService = $firstPending->jenis_layanan === Reservation::LAYANAN_PET_HOTEL
+                        ? 'Pet Hotel'
+                        : ($firstPending->service?->name ?? 'Grooming');
+                    $pendingPetName = $firstPending->nama_hewan ?: ($firstPending->pet?->name ?? 'Anabul');
+                    $pendingDeadline = $firstPending->batas_bayar_at
+                        ? $firstPending->batas_bayar_at->locale('id')->translatedFormat('j M Y, H.i')
+                        : 'batas waktu yang ditentukan';
+                    $pendingDetailUrl = Route::has('reservasi.show')
+                        ? route('reservasi.show', $firstPending->id)
+                        : $reservationListUrl;
+                @endphp
+
                 <section class="mt-6 flex flex-col justify-between gap-4 rounded-2xl border border-action-primary/40 bg-brand-yellow-100 px-5 py-4 sm:flex-row sm:items-center">
                     <div class="flex items-start gap-3.5 sm:items-center">
                         <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-action-primary/20 text-text-accent">
@@ -106,16 +123,16 @@
                         </span>
                         <div>
                             <p class="text-dashboard-body-strong font-semibold text-text-primary">
-                                1 reservasi menunggu pembayaran DP
+                                {{ $pendingPayments->count() }} reservasi menunggu pembayaran DP
                             </p>
                             <p class="mt-0.5 text-dashboard-label text-text-secondary">
-                                {{ $pendingPayment['code'] }} &middot; {{ $pendingPayment['service'] }} &middot; {{ $pendingPayment['pet_name'] }} &mdash; bayar sebelum {{ $pendingPayment['deadline'] }}, lewat batas slot dilepas.
+                                {{ $pendingCode }} &middot; {{ $pendingService }} &middot; {{ $pendingPetName }} &mdash; bayar sebelum {{ $pendingDeadline }}, lewat batas slot dilepas.
                             </p>
                         </div>
                     </div>
 
                     <a
-                        href="#"
+                        href="{{ $pendingDetailUrl }}"
                         class="inline-flex h-10 shrink-0 items-center justify-center rounded-pill bg-bg-inverse px-5 text-ui-button-sm font-semibold text-text-inverse transition hover:opacity-90"
                     >
                         Bayar DP
@@ -125,70 +142,156 @@
 
             {{-- Grid Utama: Reservasi Terdekat (Kiri) & Pintasan Layanan (Kanan) --}}
             <section class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
-                {{-- Kartu Gelap: Reservasi Terdekat --}}
-                <article class="flex flex-col justify-between rounded-2xl bg-bg-inverse p-6 text-text-inverse lg:col-span-8">
-                    <div>
-                        <div class="flex items-center justify-between gap-3">
-                            <span class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-inverse/60">
-                                RESERVASI TERDEKAT
-                            </span>
-                            <span class="inline-flex items-center gap-1.5 rounded-pill bg-emerald-100 px-3 py-1 text-ui-caption font-semibold text-emerald-800">
-                                <span class="size-1.5 rounded-full bg-emerald-600"></span>
-                                {{ $upcomingReservation['status'] }}
-                            </span>
+                {{-- Kartu Gelap: Reservasi Terdekat atau Empty State --}}
+                @if ($upcomingReservation)
+                    @php
+                        $isPetHotel = $upcomingReservation->jenis_layanan === Reservation::LAYANAN_PET_HOTEL;
+                        $categoryLabel = $isPetHotel ? 'Pet Hotel' : 'Grooming';
+                        $serviceName = $upcomingReservation->service?->name;
+                        $cardTitle = $serviceName && Str::lower($serviceName) !== Str::lower($categoryLabel)
+                            ? "{$categoryLabel} · {$serviceName}"
+                            : ($serviceName ?: $categoryLabel);
+
+                        $petName = $upcomingReservation->nama_hewan ?: $upcomingReservation->pet?->name;
+                        $petSpecies = $upcomingReservation->jenis_hewan ?: $upcomingReservation->pet?->species;
+                        $petBreed = $upcomingReservation->ras ?: $upcomingReservation->pet?->breed;
+                        $petSummary = collect([$petName, $petSpecies, $petBreed])->filter()->implode(' · ');
+
+                        if ($isPetHotel && $upcomingReservation->tanggal && $upcomingReservation->tanggal_checkout) {
+                            $dateText = $upcomingReservation->tanggal->locale('id')->translatedFormat('j M')
+                                . ' - '
+                                . $upcomingReservation->tanggal_checkout->locale('id')->translatedFormat('j M Y');
+                            $timeLabel = 'Durasi';
+                            $timeText = ($upcomingReservation->jumlah_hari ?? 1) . ' hari';
+                        } else {
+                            $dateText = $upcomingReservation->tanggal?->locale('id')->translatedFormat('l, j M Y') ?? '-';
+                            $timeLabel = 'Jam';
+                            $timeText = $upcomingReservation->jam
+                                ? Str::of($upcomingReservation->jam)->substr(0, 5)->replace(':', '.')
+                                : '-';
+                        }
+
+                        $bookingCode = $upcomingReservation->kode_booking
+                            ?: ('#' . str_pad((string) $upcomingReservation->id, 4, '0', STR_PAD_LEFT));
+
+                        $remainingText = ($upcomingReservation->is_lunas || (int) $upcomingReservation->sisa_bayar === 0)
+                            ? 'Lunas (Rp 0)'
+                            : 'Rp ' . number_format((int) $upcomingReservation->sisa_bayar, 0, ',', '.');
+
+                        $badgeClasses = match ($upcomingReservation->status) {
+                            Reservation::DISETUJUI => 'bg-emerald-100 text-emerald-800',
+                            default => 'bg-brand-yellow-100 text-text-accent',
+                        };
+
+                        $dotClasses = match ($upcomingReservation->status) {
+                            Reservation::DISETUJUI => 'bg-emerald-600',
+                            default => 'bg-action-primary',
+                        };
+
+                        $upcomingDetailUrl = Route::has('reservasi.show')
+                            ? route('reservasi.show', $upcomingReservation->id)
+                            : $reservationListUrl;
+                    @endphp
+
+                    <article class="flex flex-col justify-between rounded-2xl bg-bg-inverse p-6 text-text-inverse lg:col-span-8">
+                        <div>
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-inverse/60">
+                                    RESERVASI TERDEKAT
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-ui-caption font-semibold {{ $badgeClasses }}">
+                                    <span class="size-1.5 rounded-full {{ $dotClasses }}"></span>
+                                    {{ $upcomingReservation->labelStatus() }}
+                                </span>
+                            </div>
+
+                            <h2 class="mt-4 font-display text-mobile-h3 font-bold text-text-inverse sm:text-desktop-h3">
+                                {{ $cardTitle }}
+                            </h2>
+                            @if ($petSummary !== '')
+                                <p class="mt-1 text-dashboard-body text-text-inverse/70">
+                                    {{ $petSummary }}
+                                </p>
+                            @endif
+
+                            <dl class="mt-6 grid grid-cols-2 gap-4 border-t border-text-inverse/10 pt-5 sm:grid-cols-4">
+                                <div>
+                                    <dt class="text-dashboard-label text-text-inverse/60">Tanggal</dt>
+                                    <dd class="mt-1 text-dashboard-body-strong font-semibold text-text-inverse">
+                                        {{ $dateText }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-dashboard-label text-text-inverse/60">{{ $timeLabel }}</dt>
+                                    <dd class="mt-1 text-dashboard-body-strong font-semibold text-text-inverse">
+                                        {{ $timeText }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-dashboard-label text-text-inverse/60">Kode</dt>
+                                    <dd class="mt-1 text-dashboard-body-strong font-semibold text-text-inverse">
+                                        {{ $bookingCode }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-dashboard-label text-text-inverse/60">Sisa bayar di toko</dt>
+                                    <dd class="mt-1 text-dashboard-body-strong font-semibold text-text-inverse">
+                                        {{ $remainingText }}
+                                    </dd>
+                                </div>
+                            </dl>
                         </div>
 
-                        <h2 class="mt-4 font-display text-mobile-h3 font-bold text-text-inverse sm:text-desktop-h3">
-                            {{ $upcomingReservation['title'] }}
-                        </h2>
-                        <p class="mt-1 text-dashboard-body text-text-inverse/70">
-                            {{ $upcomingReservation['pet_info'] }}
-                        </p>
+                        <div class="mt-6 flex flex-wrap items-center gap-4">
+                            <a href="{{ $upcomingDetailUrl }}">
+                                <x-button type="button" variant="primary" size="md">
+                                    Lihat detail
+                                </x-button>
+                            </a>
+                            <p class="text-dashboard-label text-text-inverse/60">
+                                {{ $upcomingReservation->status === Reservation::MENUNGGU_PEMBAYARAN
+                                    ? 'Segera selesaikan pembayaran DP sebelum batas waktu berakhir.'
+                                    : 'Datang 10 menit sebelum jadwal ya.' }}
+                            </p>
+                        </div>
+                    </article>
+                @else
+                    {{-- Empty State jika user belum memiliki reservasi aktif --}}
+                    <article class="flex flex-col justify-between rounded-2xl border border-dashed border-border-default bg-bg-surface p-6 sm:p-8 lg:col-span-8">
+                        <div>
+                            <span class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary">
+                                RESERVASI TERDEKAT
+                            </span>
+                            <h2 class="mt-3 font-display text-mobile-h3 font-bold text-text-primary sm:text-desktop-h3">
+                                Belum ada reservasi aktif
+                            </h2>
+                            <p class="mt-1.5 max-w-lg text-dashboard-body text-text-secondary">
+                                Kamu belum memiliki jadwal perawatan atau penitipan anabul yang sedang berjalan. Yuk buat reservasi pertama untuk anabul kesayanganmu!
+                            </p>
+                        </div>
 
-                        <dl class="mt-6 grid grid-cols-2 gap-4 border-t border-text-inverse/10 pt-5 sm:grid-cols-4">
-                            <div>
-                                <dt class="text-dashboard-label text-text-inverse/60">Tanggal</dt>
-                                <dd class="mt-1 text-dashboard-body-strong font-semibold text-text-inverse">
-                                    {{ $upcomingReservation['date'] }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-dashboard-label text-text-inverse/60">Jam</dt>
-                                <dd class="mt-1 text-dashboard-body-strong font-semibold text-text-inverse">
-                                    {{ $upcomingReservation['time'] }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-dashboard-label text-text-inverse/60">Kode</dt>
-                                <dd class="mt-1 text-dashboard-body-strong font-semibold text-text-inverse">
-                                    {{ $upcomingReservation['code'] }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-dashboard-label text-text-inverse/60">Sisa bayar di toko</dt>
-                                <dd class="mt-1 text-dashboard-body-strong font-semibold text-text-inverse">
-                                    {{ $upcomingReservation['remaining_payment'] }}
-                                </dd>
-                            </div>
-                        </dl>
-                    </div>
-
-                    <div class="mt-6 flex flex-wrap items-center gap-4">
-                        <a href="#">
-                            <x-button type="button" variant="primary" size="md">
-                                Lihat detail
-                            </x-button>
-                        </a>
-                        <p class="text-dashboard-label text-text-inverse/60">
-                            Datang 10 menit sebelum jadwal ya.
-                        </p>
-                    </div>
-                </article>
+                        <div class="mt-6 flex flex-wrap items-center gap-3">
+                            <a href="{{ $createReservationUrl }}">
+                                <x-button
+                                    type="button"
+                                    variant="primary"
+                                    size="md"
+                                    content-class="inline-flex items-center justify-center gap-2"
+                                >
+                                    <span>Buat reservasi sekarang</span>
+                                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                        <path d="M5 12h14M13 6l6 6-6 6" />
+                                    </svg>
+                                </x-button>
+                            </a>
+                        </div>
+                    </article>
+                @endif
 
                 {{-- Kolom Kanan: 3 Kartu Pintasan --}}
                 <div class="flex flex-col justify-between gap-4 lg:col-span-4">
                     <a
-                        href="#"
+                        href="{{ $createReservationUrl }}"
                         class="flex items-center justify-between gap-4 rounded-2xl border border-border-default bg-bg-surface p-5 transition hover:border-border-strong"
                     >
                         <div class="flex items-center gap-3.5">
@@ -210,7 +313,7 @@
                     </a>
 
                     <a
-                        href="#"
+                        href="{{ $petHotelUrl }}"
                         class="flex items-center justify-between gap-4 rounded-2xl border border-border-default bg-bg-surface p-5 transition hover:border-border-strong"
                     >
                         <div class="flex items-center gap-3.5">
@@ -231,7 +334,7 @@
                     </a>
 
                     <a
-                        href="#"
+                        href="{{ Route::has('health-report.index') ? route('health-report.index') : '#' }}"
                         class="flex items-center justify-between gap-4 rounded-2xl border border-border-default bg-bg-surface p-5 transition hover:border-border-strong"
                     >
                         <div class="flex items-center gap-3.5">
@@ -243,7 +346,9 @@
                             </span>
                             <div>
                                 <h3 class="font-display text-dashboard-body-strong font-bold text-text-primary">Health Report terbaru</h3>
-                                <p class="text-dashboard-label text-text-secondary">Coco &middot; Grooming &middot; 28 Nov 2026</p>
+                                <p class="text-dashboard-label text-text-secondary">
+                                    {{ $latestHealthReportSummary ?? 'Belum ada rapor perawatan' }}
+                                </p>
                             </div>
                         </div>
                         <svg class="h-4 w-4 shrink-0 text-text-tertiary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -285,11 +390,19 @@
                 @else
                     <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ($pets as $pet)
+                            @php
+                                $petPhoto = $pet->photo_path ?? $pet->photo ?? null;
+                                $petPhotoUrl = $petPhoto
+                                    ? (Str::startsWith($petPhoto, ['http://', 'https://', 'images/', 'storage/'])
+                                        ? asset($petPhoto)
+                                        : asset('storage/' . ltrim($petPhoto, '/')))
+                                    : null;
+                            @endphp
                             <div class="flex items-center gap-3.5 rounded-2xl border border-border-default bg-bg-surface p-3.5">
                                 <div class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-bg-subtle font-display text-dashboard-body-strong font-bold text-text-secondary">
-                                    @if (!empty($pet->photo))
+                                    @if ($petPhotoUrl)
                                         <img
-                                            src="{{ asset($pet->photo) }}"
+                                            src="{{ $petPhotoUrl }}"
                                             alt="{{ $pet->name }}"
                                             class="h-full w-full object-cover"
                                         >
