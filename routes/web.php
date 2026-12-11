@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\PetController;
 use App\Models\Gallery;
 use App\Models\Pet;
+use App\Models\Service;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -22,12 +23,20 @@ Route::get('/', function () {
             ->get()
         : null;
 
+    $services = Schema::hasTable('services')
+        ? Service::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get()
+        : collect();
+
     $setting = Schema::hasTable('settings')
         ? Setting::current()
         : null;
 
     return view('welcome', [
         'galleries' => $galleries,
+        'services' => $services,
         'setting' => $setting,
     ]);
 });
@@ -43,6 +52,8 @@ Route::get('/admin/paket/{paket}/edit', [PaketController::class, 'edit'])
     ->name('admin.paket.edit');
 Route::put('/admin/paket/{paket}', [PaketController::class, 'update'])
     ->name('admin.paket.update');
+Route::patch('/admin/paket/{paket}/toggle', [PaketController::class, 'toggle'])
+    ->name('admin.paket.toggle');
 Route::delete('/admin/paket/{paket}', [PaketController::class, 'destroy'])
     ->name('admin.paket.destroy');
 

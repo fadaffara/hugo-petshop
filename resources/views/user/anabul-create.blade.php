@@ -28,7 +28,7 @@
                 </div>
 
                 <a
-                    href="{{ route('pets.index') }}"
+                    href="{{ route('anabul.index') }}"
                     class="inline-flex h-10 items-center justify-center rounded-pill border border-border-default bg-bg-surface px-4 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
                 >
                     &larr; Kembali ke Anabul Saya
@@ -56,7 +56,7 @@
             @endif
 
             <section class="mt-6 max-w-3xl rounded-2xl border border-border-default bg-bg-surface p-6 sm:p-8">
-                <form method="POST" action="{{ route('pets.store') }}" enctype="multipart/form-data" class="space-y-5">
+                <form method="POST" action="{{ route('anabul.store') }}" enctype="multipart/form-data" class="space-y-5">
                     @csrf
 
                     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -203,7 +203,7 @@
 
                     <div class="flex flex-wrap items-center justify-end gap-3 border-t border-border-default pt-5">
                         <a
-                            href="{{ route('pets.index') }}"
+                            href="{{ route('anabul.index') }}"
                             class="inline-flex h-11 items-center justify-center rounded-pill border border-border-strong bg-bg-surface px-5 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
                         >
                             Batal

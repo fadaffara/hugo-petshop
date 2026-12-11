@@ -102,12 +102,22 @@
                                                 </div>
                                             </div>
 
-                                            <span
-                                                aria-label="Status {{ $service->is_active ? 'Aktif' : 'Nonaktif' }}"
-                                                class="inline-flex h-6 w-10 shrink-0 items-center rounded-pill p-1 {{ $service->is_active ? 'bg-bg-inverse' : 'bg-bg-subtle' }}"
+                                            <form
+                                                method="POST"
+                                                action="{{ route('admin.paket.toggle', $service->id) }}"
+                                                class="inline-flex shrink-0"
                                             >
-                                                <span class="size-4 rounded-full bg-bg-surface shadow-sm {{ $service->is_active ? 'ml-auto' : 'ml-0' }}"></span>
-                                            </span>
+                                                @csrf
+                                                @method('PATCH')
+                                                <button
+                                                    type="submit"
+                                                    title="Ubah status paket"
+                                                    aria-label="Status {{ $service->is_active ? 'Aktif' : 'Nonaktif' }}"
+                                                    class="inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-pill p-1 transition-colors {{ $service->is_active ? 'bg-bg-inverse' : 'bg-bg-subtle' }}"
+                                                >
+                                                    <span class="size-4 rounded-full bg-bg-surface shadow-sm transition-all {{ $service->is_active ? 'ml-auto' : 'ml-0' }}"></span>
+                                                </button>
+                                            </form>
                                         </div>
 
                                         {{-- Kotak Harga Utama --}}

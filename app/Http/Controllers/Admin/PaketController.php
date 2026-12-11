@@ -175,6 +175,26 @@ class PaketController extends Controller
             ->with('success', 'Paket "' . $paket->name . '" berhasil diperbarui.');
     }
 
+    public function toggle(Request $request, Service $paket): RedirectResponse|JsonResponse
+    {
+        $paket->is_active = ! $paket->is_active;
+        $paket->save();
+
+        $statusLabel = $paket->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
+        if ($this->isApiRequest($request)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Paket "' . $paket->name . '" berhasil ' . $statusLabel . '.',
+                'data' => $paket->fresh(),
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.paket.index')
+            ->with('success', 'Paket "' . $paket->name . '" berhasil ' . $statusLabel . '.');
+    }
+
     public function destroy(Request $request, Service $paket): RedirectResponse|JsonResponse
     {
         $serviceName = $paket->name;

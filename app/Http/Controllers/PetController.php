@@ -117,7 +117,7 @@ class PetController extends Controller
         }
 
         return redirect()
-            ->route('pets.index')
+            ->route('anabul.index')
             ->with('success', 'Data anabul ' . $pet->name . ' berhasil ditambahkan.');
     }
 
@@ -170,7 +170,7 @@ class PetController extends Controller
         }
 
         return redirect()
-            ->route('pets.index')
+            ->route('anabul.index')
             ->with('success', 'Data anabul ' . $pet->name . ' berhasil diperbarui.');
     }
 
@@ -194,7 +194,7 @@ class PetController extends Controller
         }
 
         return redirect()
-            ->route('pets.index')
+            ->route('anabul.index')
             ->with('success', 'Data anabul ' . $petName . ' berhasil dihapus.');
     }
 }

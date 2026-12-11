@@ -31,7 +31,7 @@
     ];
 @endphp
 
-<aside {{ $attributes->class(['flex h-screen min-h-[900px] w-60 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-surface px-4 py-5']) }}>
+<aside {{ $attributes->class(['sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-surface px-4 py-5']) }}>
     <div class="flex shrink-0 items-center gap-3 overflow-hidden px-2 pb-5 pt-1">
         <span class="relative size-9 shrink-0 overflow-hidden rounded-pill bg-action-primary">
             <img

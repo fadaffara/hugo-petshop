@@ -13,7 +13,7 @@
                 ['label' => 'Reservasi', 'icon' => 'calendar.svg', 'count' => '4', 'href' => '#'],
                 ['label' => 'Jadwal & Kuota', 'icon' => 'calendar-dots.svg', 'href' => '#'],
                 ['label' => 'Health Report', 'icon' => 'clipboard-text.svg', 'href' => '#'],
-                ['label' => 'Pelanggan', 'icon' => 'user.svg', 'href' => '#'],
+                ['label' => 'Pelanggan', 'icon' => 'user.svg', 'href' => route('admin.pelanggan.index')],
             ],
         ],
         [

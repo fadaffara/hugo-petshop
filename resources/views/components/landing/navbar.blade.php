@@ -1,6 +1,6 @@
 @php
     $reservasiUrl = auth()->check()
-        ? (auth()->user()->role === 'admin' ? route('admin.galeri.index') : route('pets.index'))
+        ? (auth()->user()->role === 'admin' ? route('admin.galeri.index') : route('dashboard'))
         : route('login');
 @endphp
 
