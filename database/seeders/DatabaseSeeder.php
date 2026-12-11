@@ -12,19 +12,17 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $adminData = [
-            'name' => 'Julio Adinugroho',
-            'password' => Hash::make('password'),
-        ];
+        $admin = User::updateOrCreate(
+            ['email' => 'julio@hugopetshop.id'],
+            [
+                'name' => 'Julio Adinugroho',
+                'password' => Hash::make('password'),
+            ]
+        );
 
         if (Schema::hasColumn('users', 'role')) {
-            $adminData['role'] = 'admin';
+            $admin->forceFill(['role' => User::ROLE_ADMIN])->save();
         }
-
-        User::updateOrCreate(
-            ['email' => 'julio@hugopetshop.id'],
-            $adminData
-        );
 
         Setting::current();
     }
