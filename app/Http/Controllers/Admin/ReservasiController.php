@@ -3,13 +3,19 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\GroomingController;
 use App\Models\Reservation;
 use App\Models\ScheduleSetting;
 use App\Models\Service;
 use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ReservasiController extends Controller
 {
@@ -78,8 +84,9 @@ class ReservasiController extends Controller
             ? Reservation::with(['service', 'user', 'pet'])->find($detailId)
             : null;
 
-        $modal = $request->query('modal') === 'tambah' ? 'tambah' : null;
+        $modal = in_array($request->query('modal'), ['tambah', 'rekap'], true) ? $request->query('modal') : null;
         $manualForm = $modal === 'tambah' ? $this->buildManualFormState($request) : null;
+        $rekap = $modal === 'rekap' ? $this->buildRekapState($request) : null;
 
         $waitingVerificationCount = Reservation::where('status', Reservation::MENUNGGU_VERIFIKASI)->count();
 
@@ -88,6 +95,7 @@ class ReservasiController extends Controller
             'detail' => $detail,
             'modal' => $modal,
             'manualForm' => $manualForm,
+            'rekap' => $rekap,
             'waitingVerificationCount' => $waitingVerificationCount,
             'filters' => [
                 'q' => $search,
@@ -105,6 +113,61 @@ class ReservasiController extends Controller
                     ->count(),
             ],
         ]);
+    }
+
+    /**
+     * State modal "Rekap data": rentang tanggal (bawaan bulan ini), kategori layanan, dan jumlah reservasi yang akan diexport.
+     *
+     * Unduhan PDF/Excel ditangani rute admin.rekap.export (modul Rekap Laporan). Selama rute itu belum ada, tombol unduh nonaktif.
+     *
+     * @return array{preset: ?string, date_from: string, date_to: string, kategori: list<string>, count: int, exportUrl: ?string}
+     */
+    private function buildRekapState(Request $request): array
+    {
+        $presets = [
+            'hari_ini' => [today(), today()],
+            'minggu_ini' => [today()->startOfWeek(), today()->endOfWeek()],
+            'bulan_ini' => [today()->startOfMonth(), today()->endOfMonth()],
+        ];
+
+        $preset = array_key_exists((string) $request->query('rentang'), $presets) ? (string) $request->query('rentang') : null;
+        $dateFrom = $this->validDate($request->query('rekap_dari'));
+        $dateTo = $this->validDate($request->query('rekap_sampai'));
+
+        if ($preset !== null || $dateFrom === null || $dateTo === null) {
+            $preset ??= 'bulan_ini';
+            [$from, $to] = $presets[$preset];
+            $dateFrom = $from->toDateString();
+            $dateTo = $to->toDateString();
+        } elseif ($dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+
+        $kategori = array_values(array_intersect(
+            [Reservation::LAYANAN_GROOMING, Reservation::LAYANAN_PET_HOTEL],
+            (array) $request->query('kategori', [Reservation::LAYANAN_GROOMING, Reservation::LAYANAN_PET_HOTEL]),
+        ));
+
+        $isPetHotel = fn ($query) => $query
+            ->where('jenis_layanan', Reservation::LAYANAN_PET_HOTEL)
+            ->orWhereHas('service', fn ($service) => $service->where('category', 'pet-hotel'));
+
+        $count = $kategori === [] ? 0 : Reservation::query()
+            ->whereDate('tanggal', '>=', $dateFrom)
+            ->whereDate('tanggal', '<=', $dateTo)
+            ->when(count($kategori) === 1, fn ($query) => $kategori[0] === Reservation::LAYANAN_PET_HOTEL
+                ? $query->where($isPetHotel)
+                : $query->whereNot($isPetHotel))
+            ->count();
+
+        return [
+            'preset' => $preset,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'kategori' => $kategori,
+            'count' => $count,
+            'exportUrl' => Route::has('admin.rekap.export') ? route('admin.rekap.export') : null,
+        ];
     }
 
     /**
@@ -142,34 +205,10 @@ class ReservasiController extends Controller
             ? $hotelService?->id
             : ($request->integer('service_id') ?: $groomingServices->first()?->id);
 
-        $selectedService = $layanan === Reservation::LAYANAN_PET_HOTEL
-            ? $hotelService
-            : $groomingServices->firstWhere('id', $selectedServiceId);
-
         $groomingAvailability = $setting->groomingAvailability(Carbon::parse($tanggal));
         $selectedJam = preg_match('/^\d{2}:\d{2}$/', (string) $request->query('jam'))
             ? (string) $request->query('jam')
             : null;
-
-        $baseNights = max(1, (int) Carbon::parse($tanggal)->diffInDays(Carbon::parse($tanggalCheckout)));
-        $extraNight = $jamCheckout > $checkoutBatas ? 1 : 0;
-        $totalNights = $baseNights + $extraNight;
-
-        $hotelRate = $hotelService
-            ? $this->resolvePetHotelRate($hotelService, $jenisHewan, $beratKg)
-            : ['ukuran' => 'kucing', 'label' => 'Kucing', 'harga' => 45000];
-
-        $hotelNightsAvailability = $layanan === Reservation::LAYANAN_PET_HOTEL
-            ? $setting->petHotelAvailability(Carbon::parse($tanggal), $totalNights, $jenisHewan)
-            : [];
-
-        $estimasiTotal = $layanan === Reservation::LAYANAN_PET_HOTEL
-            ? $hotelRate['harga'] * $totalNights
-            : (int) ($selectedService?->price ?? 0);
-
-        $estimasiDp = $selectedService
-            ? min(max((int) $selectedService->dp_amount, 0), $estimasiTotal)
-            : 0;
 
         return [
             'sumber' => in_array($request->query('sumber'), ['datang_langsung', 'telepon'], true) ? $request->query('sumber') : 'datang_langsung',
@@ -192,33 +231,291 @@ class ReservasiController extends Controller
             'tanggal_checkout' => $tanggalCheckout,
             'jam_checkout' => $jamCheckout,
             'checkout_batas' => $checkoutBatas,
-            'base_nights' => $baseNights,
-            'extra_night' => $extraNight,
-            'total_nights' => $totalNights,
-            'hotelRate' => $hotelRate,
-            'hotelNightsAvailability' => $hotelNightsAvailability,
-            'estimasi_total' => $estimasiTotal,
-            'estimasi_dp' => $estimasiDp,
+            'hotelDp' => max(0, (int) ($hotelService?->dp_amount ?? 0)),
+            'hotelRates' => $hotelService ? $this->petHotelRates($hotelService) : [],
+            'hotelSize' => self::petHotelSize($jenisHewan, $beratKg),
+            'hotelAvailability' => $layanan === Reservation::LAYANAN_PET_HOTEL ? $this->petHotelAvailabilityMap($setting) : [],
         ];
     }
 
     /**
-     * @return array{ukuran: string, label: string, harga: int}
+     * Simpan reservasi manual (walk-in / telepon) yang dicatat admin.
+     *
+     * Kuota dicek ulang di dalam transaksi setelah baris schedule_settings dikunci, sama seperti pemesanan online.
+     * Tarif Pet Hotel mengikuti matriks Paket & Harga sesuai jenis dan berat hewan; check-out lewat batas jam
+     * dikenai tambahan satu malam dengan tarif ukuran yang sama.
      */
-    private function resolvePetHotelRate(Service $service, string $species, float $weight): array
+    public function store(Request $request): RedirectResponse
     {
-        [$size, $label, $price] = match (true) {
-            $species === 'kucing' => ['kucing', 'Kucing', $service->price_cat],
-            $weight < 4 => ['small', 'Anjing Small (< 4 kg)', $service->price_dog_small],
-            $weight <= 10 => ['medium', 'Anjing Medium (4–10 kg)', $service->price_dog_medium],
-            default => ['large', 'Anjing Large (> 10 kg)', $service->price_dog_large],
+        $isPetHotel = $request->input('jenis_layanan') === Reservation::LAYANAN_PET_HOTEL;
+        $lastBookableDate = today()->addDays(GroomingController::MAX_DAYS_AHEAD)->toDateString();
+
+        $validated = $request->validate([
+            'sumber' => ['required', Rule::in(['datang_langsung', 'telepon'])],
+            'nama_pemilik' => ['required', 'string', 'max:100'],
+            'no_hp_pemilik' => ['required', 'string', 'max:20'],
+            'email_pemilik' => ['nullable', 'email', 'max:150'],
+            'nama_hewan' => ['required', 'string', 'max:100'],
+            'jenis_hewan' => ['required', Rule::in(['kucing', 'anjing'])],
+            'jenis_kelamin' => ['required', Rule::in(['jantan', 'betina'])],
+            'ras' => ['nullable', 'string', 'max:100'],
+            'umur' => ['nullable', 'string', 'max:50'],
+            'berat_kg' => ['required', 'numeric', 'min:0.1', 'max:100'],
+            'kondisi_sehat' => ['required', 'boolean'],
+            'vaksin_valid' => ['required', 'boolean'],
+            'ada_kutu' => ['required', 'boolean'],
+            'galak_agresif' => ['required', 'boolean'],
+            'catatan_pemilik' => ['nullable', 'string', 'max:500'],
+            'jenis_layanan' => ['required', Rule::in([Reservation::LAYANAN_GROOMING, Reservation::LAYANAN_PET_HOTEL])],
+            'service_id' => $isPetHotel ? ['nullable'] : [
+                'required',
+                'integer',
+                Rule::exists('services', 'id')->where('category', 'grooming')->where('is_active', true),
+            ],
+            'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.$lastBookableDate],
+            'jam' => $isPetHotel ? ['nullable'] : ['required', 'date_format:H:i'],
+            'tanggal_checkout' => $isPetHotel ? ['required', 'date_format:Y-m-d', 'after:tanggal'] : ['nullable'],
+            'jam_checkout' => $isPetHotel ? ['required', 'date_format:H:i'] : ['nullable'],
+            'pembayaran' => ['required', Rule::in(['tunai', 'transfer', 'belum'])],
+        ], [
+            'nama_pemilik.required' => 'Isi nama pelanggan.',
+            'no_hp_pemilik.required' => 'Isi nomor HP pelanggan.',
+            'email_pemilik.email' => 'Format email tidak valid.',
+            'nama_hewan.required' => 'Isi nama hewan.',
+            'berat_kg.required' => 'Isi berat hewan.',
+            'berat_kg.min' => 'Berat hewan minimal 0,1 kg.',
+            'service_id.required' => 'Pilih paket grooming.',
+            'service_id.exists' => 'Paket grooming tidak tersedia.',
+            'tanggal.required' => $isPetHotel ? 'Pilih tanggal check-in.' : 'Pilih tanggal grooming.',
+            'tanggal.after_or_equal' => 'Tanggal tidak boleh di masa lalu.',
+            'tanggal.before_or_equal' => 'Pemesanan paling lambat '.GroomingController::MAX_DAYS_AHEAD.' hari dari hari ini.',
+            'jam.required' => 'Pilih jam grooming.',
+            'tanggal_checkout.required' => 'Pilih tanggal check-out.',
+            'tanggal_checkout.after' => 'Tanggal check-out harus setelah check-in.',
+            'jam_checkout.required' => 'Pilih jam check-out.',
+            'pembayaran.required' => 'Pilih status pembayaran DP.',
+        ]);
+
+        $reservation = DB::transaction(function () use ($request, $validated, $isPetHotel): Reservation {
+            // Satu baris pengaturan jadwal dipakai sebagai kunci: pemesanan lain menunggu sampai transaksi ini selesai.
+            $setting = ScheduleSetting::query()->lockForUpdate()->first() ?? ScheduleSetting::current();
+
+            $booking = $isPetHotel
+                ? $this->petHotelBooking($setting, $validated)
+                : $this->groomingBooking($setting, $validated);
+
+            return Reservation::create($booking + $this->manualReservationAttributes($request, $validated, $booking['total_biaya'], $booking['dp']));
+        });
+
+        return redirect()
+            ->route('admin.reservasi.index', ['detail' => $reservation->id])
+            ->with('success', "Reservasi {$reservation->kode_booking} atas nama {$reservation->nama_pemilik} berhasil disimpan.");
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function groomingBooking(ScheduleSetting $setting, array $validated): array
+    {
+        $service = Service::query()->findOrFail($validated['service_id']);
+        $date = Carbon::createFromFormat('!Y-m-d', $validated['tanggal']);
+        $availability = $setting->groomingAvailability($date);
+        $label = str_replace(':', '.', $validated['jam']);
+
+        if ($availability['tutup']) {
+            throw ValidationException::withMessages([
+                'tanggal' => 'Grooming tutup pada tanggal ini'.($availability['alasan'] ? ': '.$availability['alasan'] : '').'.',
+            ]);
+        }
+
+        $slot = collect($availability['slot'])->firstWhere('jam', $validated['jam']);
+
+        $slotError = match (true) {
+            $slot === null => "Jam {$label} bukan jadwal grooming pada tanggal ini.",
+            $slot['tutup'] => "Jam {$label} ditutup. Pilih jam lain.",
+            $slot['lewat'] => "Jam {$label} sudah lewat. Pilih jam lain.",
+            $slot['sisa'] <= 0 => "Jam {$label} sudah penuh. Pilih jam lain.",
+            default => null,
         };
 
+        if ($slotError !== null) {
+            throw ValidationException::withMessages(['jam' => $slotError]);
+        }
+
         return [
-            'ukuran' => $size,
-            'label' => $label,
-            'harga' => (int) ($price ?: self::PET_HOTEL_DEFAULT_RATES[$size]),
+            'kode_booking' => Reservation::generateKodeBooking('GRM', $date),
+            'service_id' => $service->id,
+            'jenis_layanan' => Reservation::LAYANAN_GROOMING,
+            'tanggal' => $date->toDateString(),
+            'jam' => $validated['jam'],
+            'jumlah_hari' => 1,
+            'harga_satuan' => (int) $service->price,
+            'total_biaya' => (int) $service->price,
+            'dp' => (int) $service->dp_amount,
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function petHotelBooking(ScheduleSetting $setting, array $validated): array
+    {
+        $service = Service::where('category', 'pet-hotel')->where('is_active', true)->first();
+
+        if ($service === null) {
+            throw ValidationException::withMessages(['jenis_layanan' => 'Paket Pet Hotel belum aktif di Paket & Harga.']);
+        }
+
+        $checkIn = Carbon::createFromFormat('!Y-m-d', $validated['tanggal']);
+        $checkOut = Carbon::createFromFormat('!Y-m-d', $validated['tanggal_checkout']);
+        $nights = (int) $checkIn->diffInDays($checkOut);
+
+        if ($nights > GroomingController::MAX_NIGHTS) {
+            throw ValidationException::withMessages(['tanggal_checkout' => 'Menginap paling lama '.GroomingController::MAX_NIGHTS.' malam sekali pesan.']);
+        }
+
+        $availability = $setting->petHotelAvailability($checkIn, $nights, $validated['jenis_hewan']);
+
+        if ($availability[0]['tutup_checkin']) {
+            throw ValidationException::withMessages(['tanggal' => 'Check-in tanggal '.$checkIn->locale('id')->translatedFormat('j M').' ditutup. Pilih tanggal lain.']);
+        }
+
+        $fullNight = collect($availability)->first(fn (array $night) => ! $night['tersedia']);
+
+        if ($fullNight !== null) {
+            throw ValidationException::withMessages([
+                'tanggal' => 'Kandang '.$validated['jenis_hewan'].' penuh pada malam '.Carbon::parse($fullNight['tanggal'])->locale('id')->translatedFormat('j M').'. Pilih tanggal lain.',
+            ]);
+        }
+
+        $size = self::petHotelSize($validated['jenis_hewan'], (float) $validated['berat_kg']);
+        $rate = $this->petHotelRates($service)[$size]['harga'];
+        $checkoutLimit = ScheduleSetting::toHourMinute($setting->checkout_batas) ?? '12:00';
+        $billedNights = $nights + ($validated['jam_checkout'] > $checkoutLimit ? 1 : 0);
+
+        return [
+            'kode_booking' => Reservation::generateKodeBooking('HTL', $checkIn),
+            'service_id' => $service->id,
+            'jenis_layanan' => Reservation::LAYANAN_PET_HOTEL,
+            'ukuran' => $size,
+            'tanggal' => $checkIn->toDateString(),
+            'jam' => ScheduleSetting::toHourMinute($setting->checkin_mulai),
+            'tanggal_checkout' => $checkOut->toDateString(),
+            'jam_checkout' => $validated['jam_checkout'],
+            'jumlah_hari' => $nights,
+            'harga_satuan' => $rate,
+            'total_biaya' => $rate * $billedNights,
+            'dp' => (int) $service->dp_amount,
+            'syarat_disetujui' => true,
+        ];
+    }
+
+    /**
+     * Data pelanggan, hewan, skrining, dan status pembayaran DP reservasi manual.
+     *
+     * Tunai atau sudah transfer langsung Disetujui; belum bayar menunggu pembayaran sampai batas waktu DP.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function manualReservationAttributes(Request $request, array $validated, int $total, int $depositAmount): array
+    {
+        $deposit = min(max($depositAmount, 0), $total);
+        $isPaid = $validated['pembayaran'] !== 'belum' || $deposit === 0;
+        $hasConcern = ! $validated['kondisi_sehat'] || ! $validated['vaksin_valid'] || $validated['ada_kutu'] || $validated['galak_agresif'];
+
+        return [
+            'sumber' => $validated['sumber'],
+            'nama_pemilik' => $validated['nama_pemilik'],
+            'no_hp_pemilik' => $validated['no_hp_pemilik'],
+            'email_pemilik' => $validated['email_pemilik'] ?? null,
+            'nama_hewan' => $validated['nama_hewan'],
+            'jenis_hewan' => $validated['jenis_hewan'],
+            'jenis_kelamin' => $validated['jenis_kelamin'],
+            'ras' => $validated['ras'] ?? null,
+            'umur' => $validated['umur'] ?? null,
+            'berat_kg' => (float) $validated['berat_kg'],
+            'total_biaya' => $total,
+            'dp_persen' => $total > 0 ? (int) round($deposit / $total * 100) : 0,
+            'nominal_dp' => $deposit,
+            'sisa_bayar' => $total - $deposit,
+            'opsi_bayar' => 'dp',
+            'metode_bayar' => match ($validated['pembayaran']) {
+                'tunai' => 'tunai',
+                'transfer' => 'transfer_bank',
+                default => null,
+            },
+            'status' => $isPaid ? Reservation::DISETUJUI : Reservation::MENUNGGU_PEMBAYARAN,
+            'batas_bayar_at' => $isPaid ? null : now()->addHours($this->paymentDeadlineHours()),
+            'dp_dibayar_at' => $isPaid && $deposit > 0 ? now() : null,
+            'disetujui_at' => $isPaid ? now() : null,
+            'disetujui_oleh' => $isPaid ? $request->user()->name : null,
+            'kondisi_sehat' => (bool) $validated['kondisi_sehat'],
+            'vaksin_valid' => (bool) $validated['vaksin_valid'],
+            'ada_kutu' => (bool) $validated['ada_kutu'],
+            'galak_agresif' => (bool) $validated['galak_agresif'],
+            'catatan_pemilik' => $validated['catatan_pemilik'] ?? null,
+            'perlu_pertimbangan' => $hasConcern,
+        ];
+    }
+
+    /**
+     * Ukuran kandang Pet Hotel dari jenis dan berat hewan, sesuai matriks Paket & Harga.
+     */
+    public static function petHotelSize(string $species, float $weight): string
+    {
+        return match (true) {
+            $species === 'kucing' => 'kucing',
+            $weight < 4 => 'small',
+            $weight <= 10 => 'medium',
+            default => 'large',
+        };
+    }
+
+    /**
+     * Tarif per malam tiap ukuran dari matriks Pet Hotel di Paket & Harga.
+     *
+     * @return array<string, array{label: string, harga: int}>
+     */
+    private function petHotelRates(Service $service): array
+    {
+        $prices = [
+            'small' => ['Anjing Small (< 4 kg)', $service->price_dog_small],
+            'medium' => ['Anjing Medium (4–10 kg)', $service->price_dog_medium],
+            'large' => ['Anjing Large (> 10 kg)', $service->price_dog_large],
+            'kucing' => ['Kucing', $service->price_cat],
+        ];
+
+        return collect($prices)
+            ->map(fn (array $price, string $size) => [
+                'label' => $price[0],
+                'harga' => (int) ($price[1] ?: self::PET_HOTEL_DEFAULT_RATES[$size]),
+            ])
+            ->all();
+    }
+
+    /**
+     * Sisa kandang per malam untuk kucing dan anjing selama rentang yang bisa dipesan, untuk hitungan langsung di form.
+     *
+     * @return array<string, array<string, array{sisa: int, tutup_checkin: bool, tersedia: bool}>>
+     */
+    private function petHotelAvailabilityMap(ScheduleSetting $setting): array
+    {
+        $days = GroomingController::MAX_DAYS_AHEAD + GroomingController::MAX_NIGHTS + 1;
+
+        return collect(['kucing', 'anjing'])
+            ->mapWithKeys(fn (string $species) => [
+                $species => collect($setting->petHotelAvailability(today(), $days, $species))
+                    ->mapWithKeys(fn (array $night) => [$night['tanggal'] => [
+                        'sisa' => $night['sisa'],
+                        'tutup_checkin' => $night['tutup_checkin'],
+                        'tersedia' => $night['tersedia'],
+                    ]])
+                    ->all(),
+            ])
+            ->all();
     }
 
     private function validDate(mixed $value): ?string

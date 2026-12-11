@@ -2,6 +2,13 @@
     $closeDetailUrl = route('admin.reservasi.index', request()->except('detail'));
     $openTambahUrl = route('admin.reservasi.index', array_merge(request()->except('detail'), ['modal' => 'tambah']));
     $closeModalUrl = route('admin.reservasi.index', array_filter($filters));
+    $openRekapUrl = route('admin.reservasi.index', array_merge(request()->except(['detail', 'modal']), ['modal' => 'rekap']));
+
+    /**
+     * URL ke fitur modul Health Report & Rekap Laporan bila rutenya sudah dibuat; null selama belum ada.
+     */
+    $routeIfReady = fn (string $name, array $parameters = []): ?string => \Illuminate\Support\Facades\Route::has($name) ? route($name, $parameters) : null;
+    $pendingButtonClass = 'inline-flex h-12 cursor-not-allowed items-center justify-center gap-2 rounded-pill px-6 text-ui-button font-semibold leading-none opacity-50';
 
     $manualBaseQuery = $manualForm ? array_filter([
         'modal' => 'tambah',
@@ -145,7 +152,7 @@
 
                     <div class="flex shrink-0 flex-wrap items-center gap-2">
                         <a
-                            href="#"
+                            href="{{ $openRekapUrl }}"
                             class="inline-flex h-10 items-center justify-center gap-2 rounded-pill bg-bg-inverse px-4 text-ui-button-sm font-semibold text-text-inverse transition-colors hover:bg-bg-inverse-raised"
                         >
                             <span>Rekap data</span>
@@ -523,10 +530,147 @@
                         </section>
                     </div>
 
-                    <footer class="flex justify-end gap-3 border-t border-border-default px-6 py-4">
-                        <x-button variant="ghost" size="md" :href="$closeDetailUrl">Tutup</x-button>
+                    <footer class="flex flex-wrap justify-end gap-3 border-t border-border-default px-6 py-4">
+                        @if ($detail->status === \App\Models\Reservation::DISETUJUI)
+                            @php $isiReportUrl = $routeIfReady('admin.health-report.create', ['reservation' => $detail->id]); @endphp
+                            <x-button variant="ghost" size="md" :href="$closeDetailUrl">Tutup</x-button>
+                            @if ($isiReportUrl)
+                                <x-button variant="primary" size="md" :href="$isiReportUrl">
+                                    Tandai selesai &amp; isi report
+                                    <x-slot:icon>
+                                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                    </x-slot:icon>
+                                </x-button>
+                            @else
+                                <span role="button" aria-disabled="true" title="Menunggu modul Health Report" class="{{ $pendingButtonClass }} bg-action-primary text-action-on-primary">
+                                    Tandai selesai &amp; isi report
+                                </span>
+                            @endif
+                        @elseif ($detail->status === \App\Models\Reservation::SELESAI)
+                            @php
+                                $unduhCardUrl = $routeIfReady('admin.health-report.download', ['reservation' => $detail->id]);
+                                $lihatCardUrl = $routeIfReady('admin.health-report.show', ['reservation' => $detail->id]);
+                            @endphp
+                            @if ($unduhCardUrl)
+                                <x-button variant="ghost" size="md" :href="$unduhCardUrl">Unduh card</x-button>
+                            @else
+                                <span role="button" aria-disabled="true" title="Menunggu modul Health Report" class="{{ $pendingButtonClass }} border-[1.5px] border-border-strong text-text-primary">Unduh card</span>
+                            @endif
+                            @if ($lihatCardUrl)
+                                <x-button variant="primary" size="md" :href="$lihatCardUrl">Lihat card</x-button>
+                            @else
+                                <span role="button" aria-disabled="true" title="Menunggu modul Health Report" class="{{ $pendingButtonClass }} bg-action-primary text-action-on-primary">Lihat card</span>
+                            @endif
+                        @else
+                            <x-button variant="ghost" size="md" :href="$closeDetailUrl">Tutup</x-button>
+                        @endif
                     </footer>
                 </aside>
+            </div>
+        @endif
+
+        {{-- ================= MODAL REKAP DATA ================= --}}
+        @if ($modal === 'rekap' && $rekap)
+            @php
+                $rekapBaseQuery = array_merge(request()->except(['rentang', 'rekap_dari', 'rekap_sampai']), ['modal' => 'rekap']);
+                $rekapPresets = ['hari_ini' => 'Hari ini', 'minggu_ini' => 'Minggu ini', 'bulan_ini' => 'Bulan ini'];
+                $rekapDateFieldClass = 'flex h-11 flex-1 items-center gap-2.5 rounded-pill border border-border-default bg-brand-yellow-50 px-4 focus-within:border-border-strong';
+            @endphp
+            <div class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-bg-inverse/40 p-4">
+                <a href="{{ $closeModalUrl }}" aria-label="Tutup rekap data" class="absolute inset-0"></a>
+
+                <section
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="rekap-modal-title"
+                    class="relative w-full max-w-[520px] rounded-2xl bg-bg-surface p-6 shadow-xl"
+                >
+                    <header class="flex items-start gap-3">
+                        <span class="grid size-12 shrink-0 place-items-center rounded-full bg-status-approved-bg text-status-approved-fg" aria-hidden="true">
+                            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linejoin="round" />
+                                <polyline points="14 2 14 8 20 8" stroke-linejoin="round" />
+                                <text x="12" y="17.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="6.2" font-weight="700" font-family="sans-serif">XLS</text>
+                            </svg>
+                        </span>
+                        <div class="flex-1">
+                            <h2 id="rekap-modal-title" class="text-dashboard-section-title font-semibold text-text-primary">Rekap data</h2>
+                            <p class="text-ui-caption text-text-secondary">File .xlsx, atau .pdf</p>
+                        </div>
+                        <a href="{{ $closeModalUrl }}" aria-label="Tutup" class="grid size-8 place-items-center rounded-full text-text-primary hover:bg-bg-muted">
+                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke-linecap="round" /></svg>
+                        </a>
+                    </header>
+
+                    <form method="GET" action="{{ $rekap['exportUrl'] ?? route('admin.reservasi.index') }}" class="mt-5 space-y-4" data-rekap-form>
+                        @if (! $rekap['exportUrl'])
+                            <input type="hidden" name="modal" value="rekap">
+                        @endif
+
+                        <section class="space-y-2">
+                            <h3 class="{{ $eyebrowClass }}">Rentang tanggal</h3>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach ($rekapPresets as $presetKey => $presetLabel)
+                                    <a href="{{ route('admin.reservasi.index', array_merge($rekapBaseQuery, ['rentang' => $presetKey])) }}" class="{{ $rekap['preset'] === $presetKey ? $pillActiveClass : $pillIdleClass }}">
+                                        {{ $presetLabel }}
+                                    </a>
+                                @endforeach
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label class="{{ $rekapDateFieldClass }}">
+                                    <span class="sr-only">Dari tanggal</span>
+                                    <input type="date" name="rekap_dari" value="{{ $rekap['date_from'] }}" class="w-full min-w-0 border-0 bg-transparent p-0 text-dashboard-body text-text-primary focus:outline-none focus:ring-0">
+                                </label>
+                                <span class="text-text-tertiary" aria-hidden="true">–</span>
+                                <label class="{{ $rekapDateFieldClass }}">
+                                    <span class="sr-only">Sampai tanggal</span>
+                                    <input type="date" name="rekap_sampai" value="{{ $rekap['date_to'] }}" class="w-full min-w-0 border-0 bg-transparent p-0 text-dashboard-body text-text-primary focus:outline-none focus:ring-0">
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="space-y-2">
+                            <h3 class="{{ $eyebrowClass }}">Kategori layanan</h3>
+                            <div class="flex flex-wrap gap-5">
+                                @foreach ([\App\Models\Reservation::LAYANAN_GROOMING => 'Grooming', \App\Models\Reservation::LAYANAN_PET_HOTEL => 'Pet Hotel'] as $kategoriValue => $kategoriLabel)
+                                    <label class="inline-flex cursor-pointer items-center gap-2 text-dashboard-body text-text-primary">
+                                        <input type="checkbox" name="kategori[]" value="{{ $kategoriValue }}" @checked(in_array($kategoriValue, $rekap['kategori'], true)) class="size-5 cursor-pointer rounded accent-bg-inverse">
+                                        {{ $kategoriLabel }}
+                                    </label>
+                                @endforeach
+                            </div>
+                        </section>
+
+                        <section class="space-y-1">
+                            <h3 class="{{ $eyebrowClass }}">Isi file</h3>
+                            <p class="text-ui-caption text-text-secondary">No. reservasi, tanggal &amp; jam, pelanggan, No. HP, hewan, paket, DP, status, sumber (online / manual).</p>
+                        </section>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-muted px-4 py-3">
+                            <p class="font-semibold text-text-primary">{{ $rekap['count'] }} reservasi akan diexport</p>
+                            <button type="submit" formaction="{{ route('admin.reservasi.index') }}" name="modal" value="rekap" class="text-dashboard-label font-semibold text-text-secondary underline hover:text-text-primary">
+                                Perbarui jumlah
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap justify-end gap-2">
+                            @foreach (['pdf' => ['Unduh .pdf', 'bg-[#ff5c5c] text-text-primary'], 'xlsx' => ['Unduh .xlsx', 'bg-[#5ef59a] text-text-primary']] as $formatValue => [$formatLabel, $formatClass])
+                                <button
+                                    type="submit"
+                                    name="format"
+                                    value="{{ $formatValue }}"
+                                    @disabled(! $rekap['exportUrl'] || $rekap['count'] === 0)
+                                    @if (! $rekap['exportUrl']) title="Menunggu modul Rekap Laporan" @endif
+                                    class="inline-flex h-12 cursor-pointer items-center gap-2 rounded-pill px-6 text-ui-button font-semibold leading-none transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 {{ $formatClass }}"
+                                >
+                                    {{ $formatLabel }}
+                                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                </button>
+                            @endforeach
+                            <x-button variant="ghost" size="md" :href="$closeModalUrl">Batal</x-button>
+                        </div>
+                    </form>
+                </section>
             </div>
         @endif
 
@@ -575,10 +719,10 @@
                         <input type="hidden" name="sumber" value="{{ $manualForm['sumber'] }}">
                         <input type="hidden" name="jenis_layanan" value="{{ $manualForm['layanan'] }}">
                         <input type="hidden" name="service_id" value="{{ $manualForm['selectedServiceId'] }}">
-                        <input type="hidden" name="tanggal" value="{{ $manualForm['tanggal'] }}">
-                        <input type="hidden" name="jam" value="{{ $manualForm['jam'] }}">
-                        <input type="hidden" name="tanggal_checkout" value="{{ $manualForm['tanggal_checkout'] }}">
-                        <input type="hidden" name="jam_checkout" value="{{ $manualForm['jam_checkout'] }}">
+                        @if ($isGrooming)
+                            <input type="hidden" name="tanggal" value="{{ $manualForm['tanggal'] }}">
+                            <input type="hidden" name="jam" value="{{ $manualForm['jam'] }}">
+                        @endif
                     </form>
 
                     <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
@@ -841,68 +985,88 @@
                                     </div>
                                 @endif
                             @else
-                                <form method="GET" action="{{ route('admin.reservasi.index') }}" data-keep-state class="space-y-3">
-                                    @foreach ($manualBaseQuery as $qk => $qv)
-                                        @if (! in_array($qk, ['tanggal', 'tanggal_checkout', 'jam_checkout'], true))
-                                            <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
-                                        @endif
-                                    @endforeach
+                                <div data-hotel-calculator class="space-y-3">
+                                    @php
+                                        $hotelPricing = [
+                                            'rates' => $manualForm['hotelRates'],
+                                            'dp' => $manualForm['hotelDp'],
+                                            'checkoutLimit' => $manualForm['checkout_batas'],
+                                            'availability' => $manualForm['hotelAvailability'],
+                                        ];
+                                    @endphp
+                                    <script type="application/json" data-hotel-pricing>@json($hotelPricing)</script>
+
+                                    @if (empty($manualForm['hotelRates']))
+                                        <p class="rounded-lg bg-status-cancelled-bg px-4 py-3 text-dashboard-label font-medium text-status-cancelled-fg">
+                                            Paket Pet Hotel belum aktif. Aktifkan dulu di menu Paket &amp; Harga.
+                                        </p>
+                                    @endif
+
+                                    <div class="space-y-2.5" aria-live="polite">
+                                        @foreach ($manualForm['hotelRates'] as $ukuran => $tarif)
+                                            <div
+                                                data-hotel-size="{{ $ukuran }}"
+                                                data-active="{{ $manualForm['hotelSize'] === $ukuran ? 'true' : 'false' }}"
+                                                class="group flex items-start gap-3 rounded-xl border border-border-default bg-bg-surface px-4 py-3.5 data-[active=true]:border-[1.5px] data-[active=true]:border-border-strong data-[active=true]:bg-bg-muted"
+                                            >
+                                                <span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] border-border-default group-data-[active=true]:border-border-strong" aria-hidden="true">
+                                                    <span class="hidden size-2.5 rounded-full bg-bg-inverse group-data-[active=true]:block"></span>
+                                                </span>
+                                                <span>
+                                                    <span class="block font-semibold text-text-primary">{{ $tarif['label'] }}</span>
+                                                    <span class="mt-1 block text-ui-caption text-text-secondary">{{ $formatRupiah($tarif['harga']) }} / malam &middot; DP {{ $formatRupiah($manualForm['hotelDp']) }}</span>
+                                                </span>
+                                            </div>
+                                        @endforeach
+                                        <p class="text-ui-caption text-text-tertiary">Tarif dipilih otomatis dari jenis dan berat hewan di atas.</p>
+                                    </div>
 
                                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                         <div>
-                                            <label for="calc-checkin" class="{{ $fieldLabelClass }}">Check-in</label>
-                                            <input id="calc-checkin" type="date" name="tanggal" min="{{ today()->toDateString() }}" value="{{ $manualForm['tanggal'] }}" class="{{ $plainInputClass }}">
+                                            <label for="hotel-checkin" class="{{ $fieldLabelClass }}">Check-in</label>
+                                            <input id="hotel-checkin" form="manual-store-form" type="date" name="tanggal" min="{{ today()->toDateString() }}" max="{{ today()->addDays(\App\Http\Controllers\GroomingController::MAX_DAYS_AHEAD)->toDateString() }}" value="{{ old('tanggal', $manualForm['tanggal']) }}" required class="{{ $plainInputClass }}">
                                         </div>
                                         <div>
-                                            <label for="calc-checkout" class="{{ $fieldLabelClass }}">Check-out</label>
-                                            <input id="calc-checkout" type="date" name="tanggal_checkout" min="{{ today()->addDay()->toDateString() }}" value="{{ $manualForm['tanggal_checkout'] }}" class="{{ $plainInputClass }}">
+                                            <label for="hotel-checkout" class="{{ $fieldLabelClass }}">Check-out</label>
+                                            <input id="hotel-checkout" form="manual-store-form" type="date" name="tanggal_checkout" min="{{ today()->addDay()->toDateString() }}" value="{{ old('tanggal_checkout', $manualForm['tanggal_checkout']) }}" required class="{{ $plainInputClass }}">
                                         </div>
                                         <div>
-                                            <label for="calc-checkout-time" class="{{ $fieldLabelClass }}">Jam check-out</label>
-                                            <select id="calc-checkout-time" name="jam_checkout" class="{{ $plainInputClass }} cursor-pointer">
+                                            <label for="hotel-checkout-time" class="{{ $fieldLabelClass }}">Jam check-out</label>
+                                            <select id="hotel-checkout-time" form="manual-store-form" name="jam_checkout" class="{{ $plainInputClass }} cursor-pointer">
                                                 @foreach (['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'] as $jamOpsi)
-                                                    <option value="{{ $jamOpsi }}" @selected($manualForm['jam_checkout'] === $jamOpsi)>
-                                                        {{ $formatJam($jamOpsi) }}{{ $jamOpsi > $manualForm['checkout_batas'] ? ' (+1 malam)' : '' }}
+                                                    <option value="{{ $jamOpsi }}" @selected(old('jam_checkout', $manualForm['jam_checkout']) === $jamOpsi)>
+                                                        {{ $formatJam($jamOpsi) }}{{ $jamOpsi > $manualForm['checkout_batas'] ? ' (kena denda)' : '' }}
                                                     </option>
                                                 @endforeach
                                             </select>
                                         </div>
                                     </div>
 
-                                    <button type="submit" class="{{ $pillIdleClass }} cursor-pointer">Hitung tarif &amp; cek kandang</button>
-                                </form>
+                                    <div data-hotel-nights class="flex flex-wrap gap-2"></div>
 
-                                <div class="rounded-xl border-[1.5px] border-border-strong bg-bg-muted px-4 py-3.5">
-                                    <div class="flex flex-wrap items-start justify-between gap-3">
-                                        <div>
-                                            <p class="font-semibold text-text-primary">{{ $manualForm['hotelRate']['label'] }} &middot; {{ $formatRupiah($manualForm['hotelRate']['harga']) }}/malam</p>
-                                            <p class="mt-1 text-ui-caption text-text-secondary">
-                                                {{ $manualForm['base_nights'] }} malam
-                                                @if ($manualForm['extra_night'] > 0)
-                                                    + 1 malam (check-out &gt; {{ $formatJam($manualForm['checkout_batas']) }}) = {{ $manualForm['total_nights'] }} malam
-                                                @endif
-                                                &middot; DP {{ $formatRupiah($manualForm['estimasi_dp']) }}
-                                            </p>
-                                        </div>
-                                        <div class="text-right">
-                                            <p class="text-ui-caption text-text-secondary">Total</p>
-                                            <p class="text-dashboard-section-title font-semibold text-text-primary">{{ $formatRupiah($manualForm['estimasi_total']) }}</p>
-                                        </div>
+                                    <div class="rounded-xl bg-bg-subtle px-4 py-3.5">
+                                        <dl class="space-y-1.5 text-dashboard-label">
+                                            <div class="flex justify-between gap-3">
+                                                <dt class="text-text-secondary" data-hotel-base-label>Tarif menginap</dt>
+                                                <dd class="font-semibold text-text-primary" data-hotel-base-total>–</dd>
+                                            </div>
+                                            <div class="flex justify-between gap-3" data-hotel-penalty-row hidden>
+                                                <dt class="text-text-secondary" data-hotel-penalty-label>Denda check-out lewat {{ $formatJam($manualForm['checkout_batas']) }}</dt>
+                                                <dd class="font-semibold text-text-primary" data-hotel-penalty-total>–</dd>
+                                            </div>
+                                            <div class="flex justify-between gap-3 border-t border-border-default pt-1.5">
+                                                <dt class="font-semibold text-text-primary">Estimasi total</dt>
+                                                <dd class="font-semibold text-text-primary" data-hotel-total>–</dd>
+                                            </div>
+                                            <div class="flex justify-between gap-3">
+                                                <dt class="text-text-secondary">DP</dt>
+                                                <dd class="font-semibold text-text-primary" data-hotel-dp>–</dd>
+                                            </div>
+                                        </dl>
+                                        <p class="mt-2 text-ui-caption text-text-tertiary" data-hotel-note>
+                                            Check-out paling lambat {{ $formatJam($manualForm['checkout_batas']) }}. Lewat dari itu dikenai tambahan 1 malam sesuai tarif ukuran hewan.
+                                        </p>
                                     </div>
-
-                                    @if (! empty($manualForm['hotelNightsAvailability']))
-                                        <div class="mt-3 flex flex-wrap gap-1.5 border-t border-border-default pt-3">
-                                            @foreach ($manualForm['hotelNightsAvailability'] as $night)
-                                                <span @class([
-                                                    'rounded-pill px-2.5 py-1 text-ui-caption font-medium',
-                                                    'bg-status-approved-bg text-status-approved-fg' => $night['tersedia'] && ! $night['tutup_checkin'],
-                                                    'bg-status-cancelled-bg text-status-cancelled-fg' => ! $night['tersedia'] || $night['tutup_checkin'],
-                                                ])>
-                                                    {{ \Carbon\Carbon::parse($night['tanggal'])->locale('id')->translatedFormat('j M') }}: {{ $night['tutup_checkin'] ? 'Tutup' : $night['sisa'] . ' kandang' }}
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                    @endif
                                 </div>
                             @endif
                         </section>
@@ -950,7 +1114,13 @@
             <script>
                 (() => {
                     const storeForm = document.getElementById('manual-store-form');
-                    const carriedKeys = ['nama_pemilik', 'no_hp_pemilik', 'email_pemilik', 'nama_hewan', 'jenis_hewan', 'berat_kg', 'ras', 'umur', 'jenis_kelamin', 'kondisi_sehat', 'vaksin_valid', 'ada_kutu', 'galak_agresif', 'catatan_pemilik', 'pembayaran'];
+                    const carriedKeys = ['nama_pemilik', 'no_hp_pemilik', 'email_pemilik', 'nama_hewan', 'jenis_hewan', 'berat_kg', 'ras', 'umur', 'jenis_kelamin', 'kondisi_sehat', 'vaksin_valid', 'ada_kutu', 'galak_agresif', 'catatan_pemilik', 'pembayaran', 'tanggal_checkout', 'jam_checkout'];
+
+                    const hotelCalculator = document.querySelector('[data-hotel-calculator]');
+
+                    if (hotelCalculator) {
+                        carriedKeys.push('tanggal');
+                    }
 
                     const typedValues = (skipKeys) => {
                         const data = new FormData(storeForm);
@@ -997,6 +1167,99 @@
                             form.appendChild(hidden);
                         });
                     });
+
+                    if (! hotelCalculator) {
+                        return;
+                    }
+
+                    const pricing = JSON.parse(hotelCalculator.querySelector('[data-hotel-pricing]').textContent);
+                    const checkInInput = document.getElementById('hotel-checkin');
+                    const checkOutInput = document.getElementById('hotel-checkout');
+                    const checkOutTimeInput = document.getElementById('hotel-checkout-time');
+                    const nightsList = hotelCalculator.querySelector('[data-hotel-nights]');
+                    const rupiah = (value) => 'Rp ' + new Intl.NumberFormat('id-ID').format(value);
+                    const parseDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + 'T00:00:00') : null);
+                    const toIsoDate = (date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+                    const dayLabel = (date) => date.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' }).replace(/\./g, '');
+
+                    // Sama dengan ReservasiController::petHotelSize().
+                    const sizeOf = (species, weight) => {
+                        if (species === 'kucing') {
+                            return 'kucing';
+                        }
+
+                        if (weight < 4) {
+                            return 'small';
+                        }
+
+                        return weight <= 10 ? 'medium' : 'large';
+                    };
+
+                    const setText = (selector, text) => {
+                        hotelCalculator.querySelector(selector).textContent = text;
+                    };
+
+                    const recalculate = () => {
+                        const data = new FormData(storeForm);
+                        const species = data.get('jenis_hewan') === 'anjing' ? 'anjing' : 'kucing';
+                        const weight = parseFloat(String(data.get('berat_kg') || '0').replace(',', '.')) || 0;
+                        const size = sizeOf(species, weight);
+                        const rate = pricing.rates[size]?.harga ?? 0;
+
+                        hotelCalculator.querySelectorAll('[data-hotel-size]').forEach((card) => {
+                            card.dataset.active = card.dataset.hotelSize === size ? 'true' : 'false';
+                        });
+
+                        const checkIn = parseDate(checkInInput.value);
+
+                        if (checkIn) {
+                            const minCheckOut = new Date(checkIn);
+                            minCheckOut.setDate(minCheckOut.getDate() + 1);
+                            checkOutInput.min = toIsoDate(minCheckOut);
+                        }
+
+                        const checkOut = parseDate(checkOutInput.value);
+                        const nights = checkIn && checkOut ? Math.round((checkOut - checkIn) / 86400000) : 0;
+                        const isLate = checkOutTimeInput.value > pricing.checkoutLimit;
+                        const penaltyNights = nights > 0 && isLate ? 1 : 0;
+                        const total = rate * (nights + penaltyNights);
+                        const sizeLabel = pricing.rates[size]?.label ?? '';
+
+                        setText('[data-hotel-base-label]', nights > 0 ? `${nights} malam × ${rupiah(rate)} (${sizeLabel})` : 'Pilih tanggal check-in & check-out');
+                        setText('[data-hotel-base-total]', nights > 0 ? rupiah(rate * nights) : '–');
+                        hotelCalculator.querySelector('[data-hotel-penalty-row]').hidden = penaltyNights === 0;
+                        setText('[data-hotel-penalty-total]', `+ ${rupiah(rate * penaltyNights)}`);
+                        setText('[data-hotel-total]', nights > 0 ? rupiah(total) : '–');
+                        setText('[data-hotel-dp]', nights > 0 ? rupiah(Math.min(pricing.dp, total)) : '–');
+
+                        nightsList.replaceChildren();
+
+                        for (let night = 0; night < nights; night++) {
+                            const date = new Date(checkIn);
+                            date.setDate(date.getDate() + night);
+
+                            const info = pricing.availability[species]?.[toIsoDate(date)];
+                            const isClosed = night === 0 && info?.tutup_checkin;
+                            const isAvailable = info ? info.tersedia && ! isClosed : false;
+                            const chip = document.createElement('span');
+                            const title = document.createElement('span');
+                            const note = document.createElement('span');
+
+                            chip.className = isAvailable
+                                ? 'flex h-14 min-w-[6.5rem] flex-col justify-center rounded-pill border border-border-default bg-bg-surface px-4'
+                                : 'flex h-14 min-w-[6.5rem] flex-col justify-center rounded-pill border border-dashed border-brand-yellow-300 bg-brand-yellow-50 px-4 text-text-tertiary';
+                            title.className = 'text-dashboard-body font-semibold leading-tight';
+                            note.className = 'text-ui-caption leading-tight text-text-tertiary';
+                            title.textContent = dayLabel(date);
+                            note.textContent = ! info ? 'Di luar jadwal' : (isClosed ? 'Check-in tutup' : (info.tersedia ? `${info.sisa} kandang sisa` : 'Penuh'));
+                            chip.append(title, note);
+                            nightsList.append(chip);
+                        }
+                    };
+
+                    document.addEventListener('input', recalculate);
+                    document.addEventListener('change', recalculate);
+                    recalculate();
                 })();
             </script>
         @endif
