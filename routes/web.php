@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\PaketController;
 use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\PengaturanController;
+use App\Http\Controllers\Admin\ReservasiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\GroomingController;
@@ -130,6 +131,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/jadwal')->name('admin.j
     Route::post('/closures', [JadwalController::class, 'storeClosure'])->name('closures.store');
     Route::put('/closures/{closure}', [JadwalController::class, 'updateClosure'])->name('closures.update');
     Route::delete('/closures/{closure}', [JadwalController::class, 'destroyClosure'])->name('closures.destroy');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/reservasi', [ReservasiController::class, 'index'])->name('reservasi.index');
+    Route::post('/reservasi', [ReservasiController::class, 'store'])->name('reservasi.store');
 });
 
 Route::middleware(['auth', 'role:user'])->group(function () {
