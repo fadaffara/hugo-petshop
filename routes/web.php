@@ -11,6 +11,7 @@ use App\Models\Gallery;
 use App\Models\Pet;
 use App\Models\Service;
 use App\Models\Setting;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
@@ -78,7 +79,7 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/dashboard', function () {
         $petsQuery = Pet::query();
         if (Schema::hasColumn('pets', 'user_id')) {
-            $petsQuery->where('user_id', auth()->id());
+            $petsQuery->where('user_id', Auth::id());
         }
 
         return view('user.dashboard', [
