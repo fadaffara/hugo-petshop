@@ -167,6 +167,71 @@ class ScheduleSetting extends Model
     }
 
     /**
+     * Sisa kandang Pet Hotel per malam untuk satu jenis hewan, mulai $from selama $days hari.
+     *
+     * Kapasitas bawaan dari kapasitas_kucing / kapasitas_anjing, bisa diganti penutupan per jenis kandang.
+     * Anabul menginap memakai kandang sejak tanggal check-in sampai sebelum tanggal check-out.
+     * Penutupan tanggal penuh (pet_hotel / both) hanya menutup check-in baru, sesuai modal Tutup tanggal admin.
+     *
+     * @return list<array{tanggal: string, kapasitas: int, terisi: int, sisa: int, tutup_checkin: bool, kandang_tutup: bool, lewat: bool, tersedia: bool}>
+     */
+    public function petHotelAvailability(CarbonInterface $from, int $days, string $species): array
+    {
+        $from = $from->copy()->startOfDay();
+        $to = $from->copy()->addDays(max(1, $days) - 1);
+
+        $closures = ScheduleClosure::query()
+            ->whereDate('tanggal', '>=', $from->toDateString())
+            ->whereDate('tanggal', '<=', $to->toDateString())
+            ->whereIn('layanan', ['pet_hotel', 'both'])
+            ->get();
+
+        $stays = Reservation::query()
+            ->holdingQuota()
+            ->where(fn ($query) => $query
+                ->where('jenis_layanan', Reservation::LAYANAN_PET_HOTEL)
+                ->orWhereHas('service', fn ($service) => $service->where('category', 'pet-hotel')))
+            ->where('jenis_hewan', $species)
+            ->whereDate('tanggal', '<=', $to->toDateString())
+            ->where(fn ($query) => $query
+                ->whereDate('tanggal_checkout', '>', $from->toDateString())
+                ->orWhere(fn ($query) => $query->whereNull('tanggal_checkout')->whereDate('tanggal', '>=', $from->toDateString())))
+            ->get(['id', 'tanggal', 'tanggal_checkout']);
+
+        $defaultCapacity = $species === 'kucing' ? (int) $this->kapasitas_kucing : (int) $this->kapasitas_anjing;
+        $nights = [];
+
+        for ($day = $from->copy(); $day->lte($to); $day->addDay()) {
+            $date = $day->toDateString();
+            $dayClosures = $closures->filter(fn (ScheduleClosure $closure) => $closure->tanggal->toDateString() === $date);
+            $cageClosure = $dayClosures->first(fn (ScheduleClosure $closure) => $closure->layanan === 'pet_hotel' && $closure->jenis_hewan === $species);
+            $isCheckInClosed = $dayClosures->contains(fn (ScheduleClosure $closure) => $closure->isTutupTanggal());
+            $isCageClosed = (bool) $cageClosure?->tutup;
+
+            $capacity = $cageClosure?->kuota ?? $defaultCapacity;
+            $occupied = $stays->filter(fn (Reservation $stay) => $stay->tanggal->toDateString() <= $date
+                && ($stay->tanggal_checkout === null
+                    ? $stay->tanggal->toDateString() === $date
+                    : $stay->tanggal_checkout->toDateString() > $date))->count();
+            $remaining = $isCageClosed ? 0 : max(0, $capacity - $occupied);
+            $isPast = $day->lt(today());
+
+            $nights[] = [
+                'tanggal' => $date,
+                'kapasitas' => $capacity,
+                'terisi' => $occupied,
+                'sisa' => $remaining,
+                'tutup_checkin' => $isCheckInClosed,
+                'kandang_tutup' => $isCageClosed,
+                'lewat' => $isPast,
+                'tersedia' => ! $isPast && $remaining > 0,
+            ];
+        }
+
+        return $nights;
+    }
+
+    /**
      * "18:00:00" -> "18:00".
      */
     public static function toHourMinute(?string $time): ?string

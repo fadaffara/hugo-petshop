@@ -135,4 +135,5 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/jadwal')->name('admin.j
 Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/grooming/pesan', [GroomingController::class, 'create'])->name('grooming.create');
     Route::post('/grooming/pesan', [GroomingController::class, 'store'])->name('grooming.store');
+    Route::post('/grooming/anabul', [GroomingController::class, 'storePet'])->name('grooming.pets.store');
 });

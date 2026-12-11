@@ -29,6 +29,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ScheduleSettingSeeder::class,
             ServiceSeeder::class,
+            GallerySeeder::class,
         ]);
     }
 }

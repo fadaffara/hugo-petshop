@@ -23,6 +23,10 @@ class Reservation extends Model
 
     public const DIBATALKAN = 'dibatalkan';
 
+    public const LAYANAN_GROOMING = 'grooming';
+
+    public const LAYANAN_PET_HOTEL = 'pet_hotel';
+
     /**
      * Label status sesuai prop `status` pada komponen <x-badge-status>.
      */
@@ -39,6 +43,7 @@ class Reservation extends Model
         'user_id',
         'pet_id',
         'service_id',
+        'jenis_layanan',
         'sumber',
         'nama_pemilik',
         'no_hp_pemilik',
@@ -88,6 +93,7 @@ class Reservation extends Model
         'galak_agresif',
         'catatan_pemilik',
         'perlu_pertimbangan',
+        'syarat_disetujui',
     ];
 
     /**
@@ -119,6 +125,7 @@ class Reservation extends Model
             'ada_kutu' => 'boolean',
             'galak_agresif' => 'boolean',
             'perlu_pertimbangan' => 'boolean',
+            'syarat_disetujui' => 'boolean',
         ];
     }
 
