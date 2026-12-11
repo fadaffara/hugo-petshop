@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Reservation;
 use App\Models\ScheduleClosure;
 use App\Models\ScheduleSetting;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator as ValidationValidator;
@@ -38,9 +40,11 @@ class JadwalController extends Controller
             ]);
         }
 
-        return view('admin.jadwal', [
+        return view('admin.jadwal.index', [
             'setting' => $setting,
             'closures' => $closures,
+            'editingClosure' => $closures->firstWhere('id', $request->integer('edit')),
+            'affectedReservations' => $this->affectedReservations($closures),
         ]);
     }
 
@@ -227,6 +231,40 @@ class JadwalController extends Controller
             'kuota' => isset($validated['kuota']) ? (int) $validated['kuota'] : null,
             'alasan' => $validated['alasan'] ?? null,
         ];
+    }
+
+    /**
+     * Reservasi aktif yang jatuh pada tanggal / slot / jenis kandang yang ditutup, dikelompokkan per penutupan.
+     *
+     * @param  Collection<int, ScheduleClosure>  $closures
+     * @return array<int, Collection<int, Reservation>>
+     */
+    private function affectedReservations(Collection $closures): array
+    {
+        if ($closures->isEmpty()) {
+            return [];
+        }
+
+        $reservations = Reservation::query()
+            ->with('service:id,kategori')
+            ->whereIn('status', [Reservation::MENUNGGU_PEMBAYARAN, Reservation::MENUNGGU_VERIFIKASI, Reservation::DISETUJUI])
+            ->whereDate('tanggal', '>=', $closures->min('tanggal'))
+            ->whereDate('tanggal', '<=', $closures->max('tanggal'))
+            ->orderBy('jam')
+            ->get();
+
+        $affected = [];
+
+        foreach ($closures as $closure) {
+            $affected[$closure->id] = $reservations
+                ->filter(fn (Reservation $reservation) => $reservation->tanggal->isSameDay($closure->tanggal)
+                    && in_array($closure->layanan, [$reservation->service->kategori, 'both'], true)
+                    && ($closure->jam === null || substr((string) $reservation->jam, 0, 5) === substr($closure->jam, 0, 5))
+                    && ($closure->jenis_hewan === null || $reservation->jenis_hewan === $closure->jenis_hewan))
+                ->values();
+        }
+
+        return $affected;
     }
 
     /**
