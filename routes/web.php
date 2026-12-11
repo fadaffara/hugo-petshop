@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\GaleriController;
 use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\PengaturanController;
+use App\Http\Controllers\GroomingController;
 use App\Models\Gallery;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
@@ -57,3 +58,5 @@ Route::prefix('admin/jadwal')->name('admin.jadwal.')->group(function () {
     Route::put('/closures/{closure}', [JadwalController::class, 'updateClosure'])->name('closures.update');
     Route::delete('/closures/{closure}', [JadwalController::class, 'destroyClosure'])->name('closures.destroy');
 });
+
+Route::get('/grooming/pesan', [GroomingController::class, 'create'])->name('grooming.create');

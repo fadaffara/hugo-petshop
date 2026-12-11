@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -48,6 +49,134 @@ class ScheduleSetting extends Model
             'kapasitas_kucing' => 'integer',
             'kapasitas_anjing' => 'integer',
         ];
+    }
+
+    /**
+     * Jam buka satu tanggal sesuai hari dalam minggu.
+     *
+     * @return array{buka: bool, mulai: string, selesai: string}
+     */
+    public function openingHoursFor(CarbonInterface $date): array
+    {
+        $day = $this->jam_buka[(string) $date->dayOfWeek] ?? null;
+
+        return [
+            'buka' => (bool) ($day['buka'] ?? false),
+            'mulai' => self::toHourMinute($day['mulai'] ?? null) ?? '09:00',
+            'selesai' => self::toHourMinute($day['selesai'] ?? null) ?? '17:00',
+        ];
+    }
+
+    /**
+     * Daftar jam mulai sesi grooming pada satu tanggal, mis. ["09:00", "10:00", ...].
+     *
+     * Slot dimulai dari jam buka, maju per durasi slot, berhenti di slot terakhir
+     * (weekday / Minggu) atau di jam tutup dikurangi durasi, dan melewati jam istirahat.
+     *
+     * @return list<string>
+     */
+    public function groomingSlotTimes(CarbonInterface $date): array
+    {
+        $openingHours = $this->openingHoursFor($date);
+
+        if (! $openingHours['buka']) {
+            return [];
+        }
+
+        $duration = max(15, (int) $this->durasi_slot_menit);
+        $lastSlot = self::toHourMinute($date->isSunday() ? $this->last_slot_sunday : $this->last_slot_weekday) ?? $openingHours['selesai'];
+        $start = self::toMinutes($openingHours['mulai']);
+        $end = min(self::toMinutes($lastSlot), self::toMinutes($openingHours['selesai']) - $duration);
+        $breakStart = $this->istirahat_mulai ? self::toMinutes(self::toHourMinute($this->istirahat_mulai)) : null;
+        $breakEnd = $this->istirahat_selesai ? self::toMinutes(self::toHourMinute($this->istirahat_selesai)) : null;
+
+        $slots = [];
+
+        for ($minute = $start; $minute <= $end; $minute += $duration) {
+            $isDuringBreak = $breakStart !== null && $breakEnd !== null && $minute >= $breakStart && $minute < $breakEnd;
+
+            if (! $isDuringBreak) {
+                $slots[] = sprintf('%02d:%02d', intdiv($minute, 60), $minute % 60);
+            }
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Ketersediaan slot grooming satu tanggal: kuota bawaan / override penutupan,
+     * dikurangi reservasi aktif yang menahan kuota.
+     *
+     * @return array{
+     *     tutup: bool,
+     *     alasan: ?string,
+     *     slot: list<array{jam: string, label: string, kuota: int, terisi: int, sisa: int, tutup: bool, lewat: bool, tersedia: bool}>
+     * }
+     */
+    public function groomingAvailability(CarbonInterface $date): array
+    {
+        $date = $date->copy()->startOfDay();
+
+        $closures = ScheduleClosure::query()
+            ->whereDate('tanggal', $date->toDateString())
+            ->whereIn('layanan', [Service::GROOMING, 'both'])
+            ->get();
+
+        $fullDayClosure = $closures->first(fn (ScheduleClosure $closure) => $closure->isTutupTanggal());
+        $isOpenDay = $this->openingHoursFor($date)['buka'];
+
+        $bookedPerSlot = Reservation::query()
+            ->holdingQuota()
+            ->kategori(Service::GROOMING)
+            ->whereDate('tanggal', $date->toDateString())
+            ->pluck('jam')
+            ->countBy(fn (?string $time) => self::toHourMinute($time));
+
+        $isPastDate = $date->lt(today());
+        $currentTime = now()->format('H:i');
+
+        $slots = [];
+
+        foreach ($this->groomingSlotTimes($date) as $time) {
+            $slotClosure = $closures->first(fn (ScheduleClosure $closure) => $closure->layanan === Service::GROOMING
+                && self::toHourMinute($closure->jam) === $time);
+
+            $quota = $slotClosure?->kuota ?? $this->kuota_grooming_per_jam;
+            $booked = (int) ($bookedPerSlot[$time] ?? 0);
+            $isClosed = $fullDayClosure !== null || (bool) $slotClosure?->tutup;
+            $isPast = $isPastDate || ($date->isToday() && $time <= $currentTime);
+            $remaining = max(0, $quota - $booked);
+
+            $slots[] = [
+                'jam' => $time,
+                'label' => str_replace(':', '.', $time),
+                'kuota' => $quota,
+                'terisi' => $booked,
+                'sisa' => $remaining,
+                'tutup' => $isClosed,
+                'lewat' => $isPast,
+                'tersedia' => ! $isClosed && ! $isPast && $remaining > 0,
+            ];
+        }
+
+        return [
+            'tutup' => $fullDayClosure !== null || ! $isOpenDay,
+            'alasan' => $fullDayClosure?->alasan ?? ($fullDayClosure !== null ? 'Tanggal ini ditutup' : (! $isOpenDay ? 'Toko tutup' : null)),
+            'slot' => $slots,
+        ];
+    }
+
+    /**
+     * "18:00:00" -> "18:00".
+     */
+    public static function toHourMinute(?string $time): ?string
+    {
+        return $time ? substr($time, 0, 5) : null;
+    }
+
+    private static function toMinutes(string $hourMinute): int
+    {
+        return ((int) substr($hourMinute, 0, 2)) * 60 + (int) substr($hourMinute, 3, 2);
     }
 
     /**

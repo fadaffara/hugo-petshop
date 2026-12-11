@@ -154,6 +154,26 @@ class Reservation extends Model
         return $query->whereHas('service', fn (Builder $service) => $service->where('kategori', $kategori));
     }
 
+    /**
+     * Reservasi yang masih memakai kuota: sudah bayar / disetujui / selesai,
+     * atau menunggu pembayaran yang batas bayarnya belum lewat.
+     *
+     * @param  Builder<Reservation>  $query
+     * @return Builder<Reservation>
+     */
+    public function scopeHoldingQuota(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query) {
+            $query->whereIn('status', [self::MENUNGGU_VERIFIKASI, self::DISETUJUI, self::SELESAI])
+                ->orWhere(function (Builder $query) {
+                    $query->where('status', self::MENUNGGU_PEMBAYARAN)
+                        ->where(function (Builder $query) {
+                            $query->whereNull('batas_bayar_at')->orWhere('batas_bayar_at', '>', now());
+                        });
+                });
+        });
+    }
+
     public function labelStatus(): string
     {
         return self::STATUS_LABEL[$this->status] ?? ucfirst((string) $this->status);
