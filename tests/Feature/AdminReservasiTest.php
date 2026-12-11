@@ -494,3 +494,20 @@ test('customers cannot run reservation actions', function () {
 
     expect($reservation->refresh()->status)->toBe(Reservation::MENUNGGU_VERIFIKASI);
 });
+
+test('filtering by one date lists only reservations scheduled on that date, including pet hotel stays over it', function () {
+    $grooming = groomingPackage();
+    $hotel = manualPetHotelService();
+    storedReservation($grooming, '2026-12-13', Reservation::DISETUJUI, ['nama_pemilik' => 'Pas Tanggal']);
+    storedReservation($grooming, '2026-12-15', Reservation::DISETUJUI, ['nama_pemilik' => 'Sesudah Tanggal']);
+    storedReservation($grooming, '2026-12-12', Reservation::DISETUJUI, ['nama_pemilik' => 'Sebelum Tanggal']);
+    storedReservation($hotel, '2026-12-12', Reservation::DISETUJUI, ['nama_pemilik' => 'Menginap Lewat', 'tanggal_checkout' => '2026-12-14', 'jumlah_hari' => 2]);
+
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', ['date_from' => '2026-12-13']))
+        ->assertOk()
+        ->assertSee('Pas Tanggal')
+        ->assertSee('Menginap Lewat')
+        ->assertDontSee('Sesudah Tanggal')
+        ->assertDontSee('Sebelum Tanggal');
+});

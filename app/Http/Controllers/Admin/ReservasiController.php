@@ -48,6 +48,9 @@ class ReservasiController extends Controller
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
         }
 
+        // Filter satu tanggal di toolbar: tampilkan reservasi pada tanggal itu saja, bukan mulai tanggal itu.
+        $scheduleUntil = $dateTo ?? $dateFrom;
+
         $status = array_key_exists((string) $request->query('status'), Reservation::STATUS_LABEL)
             ? (string) $request->query('status')
             : null;
@@ -72,7 +75,7 @@ class ReservasiController extends Controller
                 });
             })
             ->when($dateFrom, fn ($q) => $q->whereRaw('COALESCE(tanggal_checkout, tanggal) >= ?', [$dateFrom]))
-            ->when($dateTo, fn ($q) => $q->whereDate('tanggal', '<=', $dateTo))
+            ->when($scheduleUntil, fn ($q) => $q->whereDate('tanggal', '<=', $scheduleUntil))
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($source, fn ($q) => $q->where('sumber', $source))
             ->latest('id')
