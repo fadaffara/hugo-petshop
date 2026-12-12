@@ -38,6 +38,20 @@
     $formatJam = fn (?string $jam): string => $jam ? str_replace(':', '.', substr($jam, 0, 5)) : '-';
     $formatRupiah = fn (int|float|null $nominal): string => 'Rp ' . number_format((int) $nominal, 0, ',', '.');
 
+    $formatTanggalFilter = function (string $tanggal, bool $denganBulan = true): string {
+        $date = \Illuminate\Support\Carbon::parse($tanggal)->locale('id');
+
+        return $date->translatedFormat($denganBulan ? ($date->isCurrentYear() ? 'j M' : 'j M Y') : 'j');
+    };
+    ['date_from' => $dari, 'date_to' => $sampai] = $filters;
+    $labelTanggal = match (true) {
+        ! $dari && ! $sampai => 'Semua tanggal',
+        ! $dari => 's.d. ' . $formatTanggalFilter($sampai),
+        ! $sampai || $dari === $sampai => $formatTanggalFilter($dari),
+        substr($dari, 0, 7) === substr($sampai, 0, 7) => $formatTanggalFilter($dari, false) . '–' . $formatTanggalFilter($sampai),
+        default => $formatTanggalFilter($dari) . ' – ' . $formatTanggalFilter($sampai),
+    };
+
     $eyebrowClass = 'text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary';
     $pillActiveClass = 'inline-flex h-10 items-center gap-2 rounded-pill border border-transparent bg-bg-inverse px-4 text-ui-label font-semibold text-text-inverse';
     $pillIdleClass = 'inline-flex h-10 items-center gap-2 rounded-pill border border-border-default bg-bg-surface px-4 text-ui-label font-semibold text-text-primary transition-colors hover:bg-bg-muted';
@@ -104,20 +118,40 @@
                             >
                         </label>
 
-                        <label class="{{ $toolbarFieldClass }}">
-                            <svg class="size-4 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                <rect x="3" y="4" width="18" height="17" rx="2.5" />
-                                <path d="M16 2v4M8 2v4M3 10h18" />
-                            </svg>
-                            <input
-                                type="date"
-                                name="date_from"
-                                value="{{ $filters['date_from'] }}"
-                                aria-label="Filter tanggal"
-                                onchange="this.form.requestSubmit()"
-                                class="w-[8.5rem] min-w-0 border-0 bg-transparent p-0 text-dashboard-body font-medium text-text-primary focus:outline-none focus:ring-0"
+                        {{-- Filter tanggal: <details> bawaan HTML; lapisan before: pada summary menutup menu saat area luar diklik --}}
+                        <details class="group relative">
+                            <summary
+                                aria-label="Filter tanggal: {{ $labelTanggal }}"
+                                class="{{ $toolbarFieldClass }} cursor-pointer list-none select-none whitespace-nowrap font-medium transition-colors hover:bg-bg-muted focus-visible:border-border-strong focus-visible:outline-none group-open:border-border-strong group-open:before:fixed group-open:before:inset-0 group-open:before:z-20 group-open:before:cursor-default [&::-webkit-details-marker]:hidden"
                             >
-                        </label>
+                                <svg class="size-4 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <rect x="3" y="4" width="18" height="17" rx="2.5" />
+                                    <path d="M16 2v4M8 2v4M3 10h18" />
+                                </svg>
+                                <span>{{ $labelTanggal }}</span>
+                                <svg class="size-4 shrink-0 text-text-secondary transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </summary>
+
+                            <div class="absolute left-0 top-full z-30 mt-2 w-72 rounded-xl border border-border-default bg-bg-surface p-4 shadow-hero">
+                                <label class="block">
+                                    <span class="{{ $fieldLabelClass }}">Dari tanggal</span>
+                                    <input type="date" name="date_from" value="{{ $filters['date_from'] }}" class="{{ $plainInputClass }}">
+                                </label>
+                                <label class="mt-3 block">
+                                    <span class="{{ $fieldLabelClass }}">Sampai tanggal</span>
+                                    <input type="date" name="date_to" value="{{ $filters['date_to'] }}" class="{{ $plainInputClass }}">
+                                </label>
+                                <p class="mt-2 text-ui-caption text-text-tertiary">Isi tanggal awal saja untuk melihat satu hari.</p>
+                                <div class="mt-4 flex items-center justify-end gap-2">
+                                    @if ($filters['date_from'] || $filters['date_to'])
+                                        <a href="{{ route('admin.reservasi.index', array_filter(\Illuminate\Support\Arr::except($filters, ['date_from', 'date_to']))) }}" class="{{ $pillIdleClass }}">Hapus</a>
+                                    @endif
+                                    <button type="submit" class="inline-flex h-10 cursor-pointer items-center justify-center rounded-pill bg-action-primary px-5 text-ui-button-sm font-semibold text-action-on-primary transition-colors hover:bg-action-primary-hover">Terapkan</button>
+                                </div>
+                            </div>
+                        </details>
 
                         <label class="{{ $toolbarFieldClass }} pr-3">
                             <svg class="size-4 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">

@@ -576,6 +576,35 @@ test('filtering by one date lists only reservations scheduled on that date, incl
         ->assertDontSee('Sebelum Tanggal');
 });
 
+test('filtering by a date range lists reservations from the first through the last date', function () {
+    $grooming = groomingPackage();
+    storedReservation($grooming, '2026-12-12', Reservation::DISETUJUI, ['nama_pemilik' => 'Sebelum Rentang']);
+    storedReservation($grooming, '2026-12-13', Reservation::DISETUJUI, ['nama_pemilik' => 'Hari Pertama']);
+    storedReservation($grooming, '2026-12-15', Reservation::DISETUJUI, ['nama_pemilik' => 'Hari Terakhir']);
+    storedReservation($grooming, '2026-12-16', Reservation::DISETUJUI, ['nama_pemilik' => 'Sesudah Rentang']);
+
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', ['date_from' => '2026-12-13', 'date_to' => '2026-12-15']))
+        ->assertOk()
+        ->assertSee('Hari Pertama')
+        ->assertSee('Hari Terakhir')
+        ->assertDontSee('Sebelum Rentang')
+        ->assertDontSee('Sesudah Rentang');
+});
+
+test('the date filter button shows the chosen date or range', function (array $query, string $expectedLabel) {
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', $query))
+        ->assertOk()
+        ->assertSee('Filter tanggal: '.$expectedLabel.'"', false);
+})->with([
+    'no date' => [[], 'Semua tanggal'],
+    'one date' => [['date_from' => '2026-12-13'], '13 Des'],
+    'only the last date' => [['date_to' => '2026-12-15'], 's.d. 15 Des'],
+    'range in one month' => [['date_from' => '2026-12-13', 'date_to' => '2026-12-15'], '13–15 Des'],
+    'range across years' => [['date_from' => '2026-12-28', 'date_to' => '2027-01-03'], '28 Des – 3 Jan 2027'],
+]);
+
 test('rekap modal counts nothing when every category is unticked', function () {
     storedReservation(groomingPackage(), '2026-12-15', Reservation::DISETUJUI);
 
