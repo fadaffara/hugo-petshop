@@ -1,6 +1,5 @@
 @php
     use App\Models\Reservation;
-    use Illuminate\Support\Facades\Route;
     use Illuminate\Support\Str;
 
     $user = auth()->user();
@@ -9,17 +8,10 @@
     $pendingPayments = $pendingPayments ?? collect();
     $firstPending = $pendingPayments->first();
 
-    $createReservationUrl = Route::has('grooming.create')
-        ? route('grooming.create')
-        : url('/#layanan');
-
-    $petHotelUrl = Route::has('pet-hotel.create')
-        ? route('pet-hotel.create')
-        : url('/#layanan');
-
-    $reservationListUrl = Route::has('reservasi.index')
-        ? route('reservasi.index')
-        : '#';
+    $createReservationUrl = route('grooming.create');
+    $groomingUrl = route('grooming.create', ['layanan' => 'grooming']);
+    $petHotelUrl = route('grooming.create', ['layanan' => 'pet-hotel']);
+    $healthReportUrl = route('health-report.index');
 @endphp
 
 <!DOCTYPE html>
@@ -93,9 +85,7 @@
                     $pendingDeadline = $firstPending->batas_bayar_at
                         ? $firstPending->batas_bayar_at->locale('id')->translatedFormat('j M Y, H.i')
                         : 'batas waktu yang ditentukan';
-                    $pendingDetailUrl = Route::has('reservasi.show')
-                        ? route('reservasi.show', $firstPending->id)
-                        : $reservationListUrl;
+                    $pendingDetailUrl = route('riwayat.show', $firstPending->id);
                 @endphp
 
                 <section class="mt-6 flex flex-col justify-between gap-4 rounded-2xl border border-action-primary/40 bg-brand-yellow-100 px-5 py-4 sm:flex-row sm:items-center">
@@ -173,9 +163,7 @@
                             default => 'bg-action-primary',
                         };
 
-                        $upcomingDetailUrl = Route::has('reservasi.show')
-                            ? route('reservasi.show', $upcomingReservation->id)
-                            : $reservationListUrl;
+                        $upcomingDetailUrl = route('riwayat.show', $upcomingReservation->id);
                     @endphp
 
                     <article class="flex flex-col justify-between rounded-2xl bg-bg-inverse p-6 text-text-inverse lg:col-span-8">
@@ -276,11 +264,11 @@
                 {{-- Kolom Kanan: 3 Kartu Pintasan --}}
                 <div class="flex flex-col justify-between gap-4 lg:col-span-4">
                     <a
-                        href="{{ $createReservationUrl }}"
+                        href="{{ $groomingUrl }}"
                         class="flex items-center justify-between gap-4 rounded-2xl border border-border-default bg-bg-surface p-5 transition hover:border-border-strong"
                     >
                         <div class="flex items-center gap-3.5">
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-yellow-100 text-text-accent">
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#1C1917]">
                                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <circle cx="6" cy="6" r="3" />
                                     <circle cx="6" cy="18" r="3" />
@@ -302,7 +290,7 @@
                         class="flex items-center justify-between gap-4 rounded-2xl border border-border-default bg-bg-surface p-5 transition hover:border-border-strong"
                     >
                         <div class="flex items-center gap-3.5">
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-yellow-100 text-text-accent">
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#1C1917]">
                                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <path d="M3 10.5 12 3l9 7.5" />
                                     <path d="M5 9.5V20h14V9.5" />
@@ -319,11 +307,11 @@
                     </a>
 
                     <a
-                        href="{{ Route::has('health-report.index') ? route('health-report.index') : '#' }}"
+                        href="{{ $healthReportUrl }}"
                         class="flex items-center justify-between gap-4 rounded-2xl border border-border-default bg-bg-surface p-5 transition hover:border-border-strong"
                     >
                         <div class="flex items-center gap-3.5">
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-yellow-100 text-text-accent">
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#1C1917]">
                                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <rect x="4" y="3" width="16" height="18" rx="2" />
                                     <path d="M8 7h8M8 11h8M8 15h5" />

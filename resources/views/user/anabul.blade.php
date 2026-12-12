@@ -155,20 +155,12 @@
                                     Edit
                                 </a>
 
-                                <form
-                                    method="POST"
-                                    action="{{ route('anabul.destroy', $pet->id) }}"
-                                    onsubmit="return confirm('Yakin ingin menghapus data anabul ini?')"
+                                <a
+                                    href="{{ route('anabul.index', ['hapus' => $pet->id]) }}"
+                                    class="inline-flex h-10 w-full items-center justify-center rounded-pill border border-status-cancelled-fg/60 bg-bg-surface px-4 text-ui-button-sm font-semibold text-status-cancelled-fg transition hover:bg-status-cancelled-bg/50"
                                 >
-                                    @csrf
-                                    @method('DELETE')
-                                    <button
-                                        type="submit"
-                                        class="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-pill border border-status-cancelled-fg/60 bg-bg-surface px-4 text-ui-button-sm font-semibold text-status-cancelled-fg transition hover:bg-status-cancelled-bg/50"
-                                    >
-                                        Hapus
-                                    </button>
-                                </form>
+                                    Hapus
+                                </a>
                             </div>
                         </div>
                     </article>
@@ -193,5 +185,43 @@
             </section>
         </div>
     </div>
+
+    {{-- Modal konfirmasi hapus (tanpa JavaScript, muncul lewat ?hapus={id}) --}}
+    @php
+        $petToDelete = request()->filled('hapus') ? $pets->firstWhere('id', (int) request('hapus')) : null;
+    @endphp
+
+    @if ($petToDelete)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-bg-inverse/50 px-4" role="dialog" aria-modal="true" aria-labelledby="hapus-anabul-title">
+            <div class="w-full max-w-sm rounded-2xl border border-border-default bg-bg-surface p-6 shadow-lg">
+                <h2 id="hapus-anabul-title" class="font-display text-dashboard-section-title font-bold text-text-primary">
+                    Hapus data anabul?
+                </h2>
+                <p class="mt-2 text-dashboard-body text-text-secondary">
+                    Data <span class="font-semibold text-text-primary">{{ $petToDelete->name }}</span> akan dihapus dari akunmu dan tidak bisa dikembalikan.
+                </p>
+
+                <div class="mt-6 grid grid-cols-2 gap-2.5">
+                    <a
+                        href="{{ route('anabul.index') }}"
+                        class="inline-flex h-10 items-center justify-center rounded-pill border border-border-strong bg-bg-surface px-4 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
+                    >
+                        Batal
+                    </a>
+
+                    <form method="POST" action="{{ route('anabul.destroy', $petToDelete->id) }}">
+                        @csrf
+                        @method('DELETE')
+                        <button
+                            type="submit"
+                            class="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-pill bg-status-cancelled-fg px-4 text-ui-button-sm font-semibold text-text-inverse transition hover:opacity-90"
+                        >
+                            Ya, Hapus
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
 </body>
 </html>

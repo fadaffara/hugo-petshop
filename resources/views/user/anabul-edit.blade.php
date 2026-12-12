@@ -30,9 +30,13 @@
 
                 <a
                     href="{{ route('anabul.index') }}"
-                    class="inline-flex h-10 items-center justify-center rounded-pill border border-border-default bg-bg-surface px-4 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
+                    class="inline-flex h-10 items-center justify-center gap-1.5 rounded-pill border border-border-default bg-bg-surface px-4 text-ui-button-sm font-semibold text-text-primary transition hover:bg-bg-subtle"
                 >
-                    &larr; Kembali ke Anabul Saya
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M19 12H5" />
+                        <path d="m12 19-7-7 7-7" />
+                    </svg>
+                    <span>Kembali ke Anabul Saya</span>
                 </a>
             </div>
 
