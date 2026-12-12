@@ -645,7 +645,7 @@ test('step 4 shows qris and bank transfer panels, the deadline banner, upload, a
         ->assertSee('action="'.route('grooming.store').'" method="POST" enctype="multipart/form-data"', false)
         ->assertSeeInOrder(['Metode bayar DP', 'Nominal DP tetap sesuai paket. Sisa dibayar di toko saat layanan.', 'QRIS', 'GoPay, OVO, DANA, ShopeePay, m-banking', 'Transfer bank', 'Transfer manual ke rekening Hugo Petshop'])
         ->assertSee('src="'.asset('storage/settings/qris.png').'"', false)
-        ->assertSeeInOrder(['QR dari Hugo', 'Scan pakai e-wallet atau m-banking', 'Hugo Petshop Purwokerto', 'Nominal DP', 'Rp 20.000', 'Unduh QR ↓'])
+        ->assertSeeInOrder(['QR dari Hugo', 'Scan pakai e-wallet atau m-banking', 'Hugo Petshop Banyumas', 'Nominal DP', 'Rp 20.000', 'Unduh QR ↓'])
         ->assertSeeInOrder(['Transfer ke', 'BCA', '1234 5678 90', 'a.n. Julio Adinugroho', 'Salin', 'Nominal DP', 'Rp 20.000'])
         ->assertSee('Bayar sebelum 2 jam.')
         ->assertSee('Lewat batas, reservasi otomatis dibatalkan dan slot dilepas.')

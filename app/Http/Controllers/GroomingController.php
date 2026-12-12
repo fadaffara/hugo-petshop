@@ -976,10 +976,14 @@ class GroomingController extends Controller
 
     /**
      * Nama toko beserta kota dari alamat, mis. "Hugo Petshop Purwokerto".
+     * Kota diambil dari segmen alamat terakhir yang tidak memuat angka (melewati provinsi + kode pos),
+     * tanpa awalan administratif seperti "Kabupaten" atau "Kota".
      */
     private function shopLabel(Setting $shop): string
     {
-        $city = trim((string) Arr::last(explode(',', (string) $shop->shop_address)));
+        $segments = array_map('trim', explode(',', (string) $shop->shop_address));
+        $citySegment = Arr::last($segments, fn (string $segment) => $segment !== '' && preg_match('/\d/', $segment) !== 1);
+        $city = trim((string) preg_replace('/^(Kabupaten|Kab\.|Kota)\s+/i', '', (string) $citySegment));
 
         return $city === '' || str_contains((string) $shop->shop_name, $city) ? (string) $shop->shop_name : $shop->shop_name.' '.$city;
     }

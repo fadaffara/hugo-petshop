@@ -366,7 +366,7 @@ test('welcome page renders the final CTA and full-bleed footer', function () {
         ->assertSee('data-variant="footer-outline-whatsapp"', false)
         ->assertSee('Hugo.')
         ->assertSee('Pet shop dan grooming untuk anjing &amp; kucing di Purwokerto.', false)
-        ->assertSee('Jl. Pasar Wage No. 11, Kauman Lama, Purwokerto Lor, Purwokerto Timur, Banyumas 53114')
+        ->assertSee('Jl. Brigjen. Katamso Jl. Pasar Wage No.11, Kauman Lama, Purwokerto Lor, Kec. Purwokerto Tim., Kabupaten Banyumas, Jawa Tengah 53114')
         ->assertSee('0812-8666-1860')
         ->assertSee('@hugo.petshop')
         ->assertSee('BUKA HARI INI')
@@ -376,7 +376,7 @@ test('welcome page renders the final CTA and full-bleed footer', function () {
         ->assertSee('09.00 - 17.00 WIB')
         ->assertSee('Reservasi terakhir 18.00')
         ->assertSee('Hugo Petshop')
-        ->assertSee('maps.google.com/?q='.urlencode('Jl. Pasar Wage No. 11, Kauman Lama, Purwokerto Lor, Purwokerto Timur, Banyumas 53114'), false)
+        ->assertSee('maps.google.com/?q='.urlencode('Jl. Brigjen. Katamso Jl. Pasar Wage No.11, Kauman Lama, Purwokerto Lor, Kec. Purwokerto Tim., Kabupaten Banyumas, Jawa Tengah 53114'), false)
         ->assertSee('Lihat di Google Maps ↗')
         ->assertSee('GrabMart')
         ->assertSee('Shopee')
@@ -386,8 +386,8 @@ test('welcome page renders the final CTA and full-bleed footer', function () {
         ->assertSee('href="#cerita-hugo"', false)
         ->assertSee('href="#fasilitas"', false)
         ->assertSee('© 2026 Hugo Petshop Purwokerto. Dirawat dengan sepenuh hati.')
-        ->assertSee('href="/kebijakan-privasi"', false)
-        ->assertSee('Kebijakan Privasi');
+        ->assertDontSee('href="/kebijakan-privasi"', false)
+        ->assertDontSee('Kebijakan Privasi');
 
     $footerMarkup = Str::of($response->getContent())
         ->after('<footer')
