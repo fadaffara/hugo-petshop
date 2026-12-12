@@ -541,6 +541,20 @@ test('the payment deadline column shows the remaining time only while the deposi
     'overdue' => [-60, 'Waktu habis', false],
 ]);
 
+test('only reservations cancelled by the system are labelled as expired', function (string $cancelledBy, bool $isExpired) {
+    storedReservation(groomingPackage(), '2026-12-15', Reservation::DIBATALKAN, [
+        'dibatalkan_oleh' => $cancelledBy,
+        'batas_bayar_at' => now()->subHour(),
+    ]);
+
+    $response = $this->actingAs(reservasiAdmin())->get(route('admin.reservasi.index'))->assertOk();
+
+    $isExpired ? $response->assertSee('Kedaluwarsa') : $response->assertDontSee('Kedaluwarsa');
+})->with([
+    'system' => ['sistem', true],
+    'admin' => ['admin', false],
+]);
+
 test('automatic cancellation leaves other reservations alone', function (string $status, int $minutesUntilDeadline, bool $isEnabled) {
     Setting::current()->update(['automatic_cancellation' => $isEnabled]);
     $reservation = storedReservation(groomingPackage(), '2026-12-15', $status, ['batas_bayar_at' => now()->addMinutes($minutesUntilDeadline)]);

@@ -292,7 +292,7 @@
                                                 <span class="font-semibold tabular-nums text-text-primary" data-sisa-detik="{{ $sisaDetik }}">{{ sprintf('%d:%02d:%02d tersisa', intdiv($sisaDetik, 3600), intdiv($sisaDetik, 60) % 60, $sisaDetik % 60) }}</span>
                                             @elseif ($res->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN && $res->batas_bayar_at)
                                                 <span class="text-text-tertiary">Waktu habis</span>
-                                            @elseif ($res->status === \App\Models\Reservation::DIBATALKAN && ($res->dibatalkan_oleh === 'sistem' || $sisaDetik <= 0))
+                                            @elseif ($res->status === \App\Models\Reservation::DIBATALKAN && $res->dibatalkan_oleh === 'sistem')
                                                 <span class="text-text-tertiary">Kedaluwarsa</span>
                                             @else
                                                 <span class="text-text-tertiary">–</span>
