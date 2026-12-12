@@ -31,7 +31,7 @@
             <x-sidebar-admin active-item="Beranda" class="hidden md:flex" />
 
             <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6 md:p-8">
-                <x-admin-topbar :date="$today->locale('id')->translatedFormat('l, j F Y')" :show-count="false" />
+                <x-admin-topbar :date="$today->locale('id')->translatedFormat('l, j F Y')" />
 
                 <header class="flex flex-col gap-1">
                     <h1 class="text-dashboard-page-title font-semibold text-text-primary">Beranda</h1>

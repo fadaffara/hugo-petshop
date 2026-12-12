@@ -46,8 +46,8 @@
 
         {{-- Konten Utama --}}
         <div class="flex-1 px-6 py-6 sm:px-8 lg:px-10 lg:py-8">
-            {{-- Top Bar Tanggal & Notifikasi --}}
-            <div class="flex items-center justify-between">
+            {{-- Top Bar Tanggal --}}
+            <div class="flex min-h-10 items-center">
                 <div class="inline-flex items-center gap-2 text-ui-label font-medium text-text-secondary">
                     <svg class="h-4 w-4 text-text-tertiary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="17" rx="2.5" />
@@ -55,22 +55,6 @@
                     </svg>
                     <span>{{ $currentDate ?? now()->locale('id')->translatedFormat('l, j F Y') }}</span>
                 </div>
-
-                <button
-                    type="button"
-                    class="relative flex h-10 w-10 items-center justify-center rounded-pill border border-border-default bg-bg-surface text-text-primary transition hover:bg-bg-subtle"
-                    aria-label="Notifikasi"
-                >
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                        <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
-                        <path d="M9.5 17a2.5 2.5 0 0 0 5 0" />
-                    </svg>
-                    @if (($unreadNotifications ?? 0) > 0)
-                        <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill bg-marketplace-shopee px-1 text-[10px] font-bold text-text-inverse">
-                            {{ $unreadNotifications }}
-                        </span>
-                    @endif
-                </button>
             </div>
 
             {{-- Header Sapaan --}}

@@ -64,7 +64,7 @@
             <x-sidebar-admin active-item="Jadwal & Kuota" class="hidden md:flex" />
 
             <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6 md:p-8">
-                <x-admin-topbar :date="now()->locale('id')->translatedFormat('l, j F Y')" :show-count="false" />
+                <x-admin-topbar :date="now()->locale('id')->translatedFormat('l, j F Y')" />
 
                 {{-- Header & tombol aksi --}}
                 <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

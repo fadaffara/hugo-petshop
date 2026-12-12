@@ -133,7 +133,6 @@ Route::middleware(['auth', 'role:user'])->group(function () {
                 : null,
             'pendingPayments' => $pendingPayments,
             'upcomingReservation' => $upcomingReservation,
-            'unreadNotifications' => $pendingPayments->count(),
         ]);
     })->name('dashboard');
 

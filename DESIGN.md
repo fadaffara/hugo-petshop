@@ -112,7 +112,7 @@ Components live in [`resources/views/components/`](resources/views/components/).
 | `<x-sidebar-item>` | `label`, `href`, `state` (`default`, `hover`, `active`), `showCount`, `count`. Optional `icon` slot. |
 | `<x-sidebar-admin>` | `activeItem`, `name`, `subtitle`, `avatar`. Active item defaults to `Beranda`. |
 | `<x-sidebar-user>` | `activeItem`, `name`, `subtitle`, `avatar`. Active item defaults to `Beranda`. |
-| `<x-admin-topbar>` | `date`, `count`, `showCount` (default `true`). |
+| `<x-admin-topbar>` | `date`. |
 | `<x-favicon />` | No props. Place inside every page `<head>` after `<title>`; links the circular Hugo Petshop logo (`images/design-system/favicon.png`, `apple-touch-icon.png`). |
 | `<x-landing.services>` | Landing-page service list. Grooming and Pet Hotel detail panels toggle with accessible `+` / `−` controls. |
 | `<x-landing.gallery>` | Optional `galleries` array or collection of photo records with a `category` slug (`grooming`, `pet-hotel`, `toko`), an `image` path, and optional `thumbnail` / `alt`. Defaults to the local Figma sample photos. |

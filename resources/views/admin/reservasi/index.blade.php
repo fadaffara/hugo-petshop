@@ -71,11 +71,7 @@
             <x-sidebar-admin active-item="Reservasi" class="hidden md:flex" />
 
             <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6 md:px-8 md:py-8">
-                <x-admin-topbar
-                    :date="now()->locale('id')->translatedFormat('l, j F Y')"
-                    :count="(string) $waitingVerificationCount"
-                    :show-count="$waitingVerificationCount > 0"
-                />
+                <x-admin-topbar :date="now()->locale('id')->translatedFormat('l, j F Y')" />
 
                 {{-- Judul & toolbar --}}
                 <header class="flex flex-col gap-4 xl:flex-row xl:items-center xl:gap-2">
@@ -629,7 +625,7 @@
                     $aksiConfig = match ($aksi) {
                         'tolak' => [
                             'title' => "Tolak pembayaran {$nomorDetail}?",
-                            'subtitle' => 'Pilih tindakannya. Pelanggan akan mendapat notifikasi di dashboard dan email.',
+                            'subtitle' => 'Pilih tindakannya. Pelanggan bisa melihat hasilnya di halaman Riwayat.',
                             'tone' => 'danger',
                             'action' => route('admin.reservasi.tolak', $detail),
                             'submit' => 'Tolak & kirim',
@@ -645,7 +641,7 @@
                         ],
                         'batal' => [
                             'title' => "Batalkan reservasi {$nomorDetail}?",
-                            'subtitle' => 'Slot dibuka lagi dan pelanggan mendapat notifikasi. Status jadi Dibatalkan.',
+                            'subtitle' => 'Slot dibuka lagi dan status jadi Dibatalkan. Pelanggan bisa melihatnya di halaman Riwayat.',
                             'tone' => 'danger',
                             'action' => route('admin.reservasi.batalkan', $detail),
                             'submit' => 'Batalkan reservasi',

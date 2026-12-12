@@ -101,7 +101,6 @@ class ReservasiController extends Controller
             'manualForm' => $manualForm,
             'rekap' => $rekap,
             'aksi' => $aksi,
-            'waitingVerificationCount' => $waitingVerificationCount,
             'filters' => [
                 'q' => $search,
                 'date_from' => $dateFrom,

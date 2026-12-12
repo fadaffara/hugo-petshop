@@ -64,11 +64,10 @@ test('sidebar variants render selected items and profile details', function () {
         ->assertSee('clock.svg');
 });
 
-test('admin topbar renders its date and notification count', function () {
-    $this->blade('<x-admin-topbar date="Selasa, 17 November 2026" count="5" />')
+test('admin topbar renders its date without a notification bell', function () {
+    $this->blade('<x-admin-topbar date="Selasa, 17 November 2026" />')
         ->assertSee('Selasa, 17 November 2026')
-        ->assertSee('aria-label="Notifikasi"', false)
-        ->assertSee('5');
+        ->assertDontSee('Notifikasi');
 });
 
 test('welcome page renders the About Us story, images, and attribution', function () {
