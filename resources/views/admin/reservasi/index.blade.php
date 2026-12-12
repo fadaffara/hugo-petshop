@@ -243,7 +243,7 @@
                                     @php
                                         $isHotel = $res->jenis_layanan === \App\Models\Reservation::LAYANAN_PET_HOTEL || $res->service?->category === 'pet-hotel';
                                         $detailUrl = route('admin.reservasi.index', array_merge(request()->query(), ['detail' => $res->id]));
-                                        $sisaMenit = $res->batas_bayar_at ? (int) now()->diffInMinutes($res->batas_bayar_at, false) : 0;
+                                        $sisaDetik = $res->batas_bayar_at ? (int) ceil(now()->diffInSeconds($res->batas_bayar_at, false)) : 0;
                                     @endphp
                                     <tr
                                         onclick="window.location.href = this.dataset.href"
@@ -288,9 +288,11 @@
                                         </td>
 
                                         <td class="whitespace-nowrap px-4 py-4 align-middle">
-                                            @if ($res->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN && $sisaMenit > 0)
-                                                <span class="font-semibold text-text-primary">{{ sprintf('%d:%02d tersisa', intdiv($sisaMenit, 60), $sisaMenit % 60) }}</span>
-                                            @elseif ($res->status === \App\Models\Reservation::DIBATALKAN && ($res->dibatalkan_oleh === 'sistem' || $sisaMenit <= 0))
+                                            @if ($res->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN && $sisaDetik > 0)
+                                                <span class="font-semibold tabular-nums text-text-primary" data-sisa-detik="{{ $sisaDetik }}">{{ sprintf('%d:%02d:%02d tersisa', intdiv($sisaDetik, 3600), intdiv($sisaDetik, 60) % 60, $sisaDetik % 60) }}</span>
+                                            @elseif ($res->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN && $res->batas_bayar_at)
+                                                <span class="text-text-tertiary">Waktu habis</span>
+                                            @elseif ($res->status === \App\Models\Reservation::DIBATALKAN && ($res->dibatalkan_oleh === 'sistem' || $sisaDetik <= 0))
                                                 <span class="text-text-tertiary">Kedaluwarsa</span>
                                             @else
                                                 <span class="text-text-tertiary">–</span>
@@ -1577,5 +1579,49 @@
                 })();
             </script>
         @endif
+
+        {{-- Hitungan mundur batas bayar. Hanya tampilan: pembatalannya dilakukan server (CancelOverdueReservations). --}}
+        <script>
+            (() => {
+                const countdowns = [...document.querySelectorAll('[data-sisa-detik]')];
+
+                if (countdowns.length === 0) {
+                    return;
+                }
+
+                // Dihitung dari sisa detik kiriman server, jadi tidak terpengaruh jam laptop yang salah.
+                const openedAt = performance.now();
+                const isPanelOpen = @json($detail !== null || $modal !== null);
+                const twoDigits = (number) => String(number).padStart(2, '0');
+
+                const tick = () => {
+                    const elapsedSeconds = Math.floor((performance.now() - openedAt) / 1000);
+                    let hasExpired = false;
+
+                    countdowns.forEach((element) => {
+                        const left = Number(element.dataset.sisaDetik) - elapsedSeconds;
+
+                        if (left <= 0) {
+                            element.textContent = 'Waktu habis';
+                            hasExpired = true;
+
+                            return;
+                        }
+
+                        element.textContent = `${Math.floor(left / 3600)}:${twoDigits(Math.floor(left / 60) % 60)}:${twoDigits(left % 60)} tersisa`;
+                    });
+
+                    // Muat ulang supaya status terbarunya tampil, kecuali admin sedang mengisi sesuatu.
+                    const isBusy = isPanelOpen || document.querySelector('details[open]') || document.activeElement?.matches('input, select');
+
+                    if (hasExpired && ! isBusy) {
+                        clearInterval(timer);
+                        window.location.reload();
+                    }
+                };
+
+                const timer = setInterval(tick, 1000);
+            })();
+        </script>
     </body>
 </html>

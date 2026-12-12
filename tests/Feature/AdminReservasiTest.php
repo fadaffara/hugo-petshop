@@ -526,6 +526,21 @@ test('opening a page cancels reservations whose deposit is overdue', function ()
         ->and($late->dibatalkan_at->equalTo($deadline))->toBeTrue();
 });
 
+test('the payment deadline column shows the remaining time only while the deposit can still be paid', function (int $secondsLeft, string $expectedText, bool $hasCountdown) {
+    Setting::current()->update(['automatic_cancellation' => false]);
+    storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN, ['batas_bayar_at' => now()->addSeconds($secondsLeft)]);
+
+    $response = $this->actingAs(reservasiAdmin())->get(route('admin.reservasi.index'))->assertOk()->assertSee('>'.$expectedText.'</span>', false);
+
+    $hasCountdown
+        ? $response->assertSee('data-sisa-detik="'.$secondsLeft.'"', false)
+        : $response->assertDontSee('data-sisa-detik="', false);
+})->with([
+    'over an hour' => [3725, '1:02:05 tersisa', true],
+    'last seconds' => [9, '0:00:09 tersisa', true],
+    'overdue' => [-60, 'Waktu habis', false],
+]);
+
 test('automatic cancellation leaves other reservations alone', function (string $status, int $minutesUntilDeadline, bool $isEnabled) {
     Setting::current()->update(['automatic_cancellation' => $isEnabled]);
     $reservation = storedReservation(groomingPackage(), '2026-12-15', $status, ['batas_bayar_at' => now()->addMinutes($minutesUntilDeadline)]);
