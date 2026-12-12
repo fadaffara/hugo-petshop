@@ -171,6 +171,16 @@ class Reservation extends Model
     }
 
     /**
+     * Rapor beserta drafnya, khusus halaman Health Report admin.
+     *
+     * @return HasOne<HealthReport, $this>
+     */
+    public function healthReportWithDraft(): HasOne
+    {
+        return $this->hasOne(HealthReport::class)->withoutGlobalScope(HealthReport::SCOPE_TERKIRIM);
+    }
+
+    /**
      * Filter reservasi berdasarkan kategori layanannya (kolom services.category: grooming / pet-hotel).
      *
      * @param  Builder<Reservation>  $query

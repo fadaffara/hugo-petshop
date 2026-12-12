@@ -109,7 +109,7 @@ class ReservationSeeder extends Seeder
                     'nama_groomer' => 'Dimas',
                     'berat_saat_datang' => 2.8,
                     'kondisi_umum' => HealthReport::KONDISI_BAIK,
-                    'checklist_perawatan' => ['potong_kuku', 'bersih_telinga', 'sisir_bulu'],
+                    'checklist_perawatan' => ['cek_telinga_kutu', 'sanitasi_kuku', 'kondisi_kulit_bulu', 'blow_dry_sisir'],
                     'temuan' => 'Telinga kiri sedikit kotor, sudah dibersihkan. Bulu perut agak kusut.',
                     'foto_paths' => [
                         'images/landing/report-card-garry.png',

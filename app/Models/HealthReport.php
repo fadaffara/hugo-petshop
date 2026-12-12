@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\HealthReportFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,14 +29,41 @@ class HealthReport extends Model
     ];
 
     /**
-     * Checklist perawatan pada Health Report Card.
+     * Checklist layanan grooming pada Health Report Card.
      */
     public const CHECKLIST = [
+        'cek_telinga_kutu' => 'Cek telinga & kutu',
+        'sanitasi_kuku' => 'Sanitasi kuku & telapak',
+        'kondisi_kulit_bulu' => 'Kondisi kulit & bulu',
+        'mandi_aromaterapi' => 'Mandi aromaterapi & kutu',
+        'blow_dry_sisir' => 'Blow dry & sisir gimbal',
+    ];
+
+    /**
+     * Checklist grooming versi awal, hanya untuk menampilkan rapor yang sudah telanjur memakainya.
+     */
+    public const CHECKLIST_LAMA = [
         'mandi' => 'Mandi',
         'potong_kuku' => 'Potong kuku',
         'bersih_telinga' => 'Bersih telinga',
         'sisir_bulu' => 'Sisir bulu',
     ];
+
+    /**
+     * Checklist menginap untuk rapor Pet Hotel.
+     */
+    public const CHECKLIST_PET_HOTEL = [
+        'nafsu_makan' => 'Nafsu makan baik',
+        'minum_cukup' => 'Minum cukup',
+        'bab_bak_normal' => 'BAB / BAK normal',
+        'aktif_bermain' => 'Aktif bermain pagi & sore',
+        'sehat_checkout' => 'Kondisi sehat saat check-out',
+    ];
+
+    /**
+     * Nama global scope yang menyembunyikan draf dari pelanggan dan halaman lain.
+     */
+    public const SCOPE_TERKIRIM = 'terkirim';
 
     public const MAX_FOTO = 4;
 
@@ -51,7 +79,13 @@ class HealthReport extends Model
         'foto_paths',
         'catatan_groomer',
         'dibuat_oleh',
+        'is_draft',
     ];
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(self::SCOPE_TERKIRIM, fn (Builder $query) => $query->where('is_draft', false));
+    }
 
     /**
      * @return array<string, string>
@@ -62,6 +96,7 @@ class HealthReport extends Model
             'berat_saat_datang' => 'float',
             'checklist_perawatan' => 'array',
             'foto_paths' => 'array',
+            'is_draft' => 'boolean',
         ];
     }
 
@@ -90,6 +125,16 @@ class HealthReport extends Model
     }
 
     /**
+     * Pilihan checklist sesuai layanan: menginap untuk Pet Hotel, lainnya grooming.
+     *
+     * @return array<string, string>
+     */
+    public static function checklistFor(Reservation $reservation): array
+    {
+        return $reservation->isPetHotel() ? self::CHECKLIST_PET_HOTEL : self::CHECKLIST;
+    }
+
+    /**
      * Checklist lengkap beserta status dikerjakan / tidak.
      *
      * @return list<array{kunci: string, label: string, selesai: bool}>
@@ -99,7 +144,13 @@ class HealthReport extends Model
         $done = $this->checklist_perawatan ?? [];
         $items = [];
 
-        foreach (self::CHECKLIST as $key => $label) {
+        $options = match (true) {
+            array_intersect($done, array_keys(self::CHECKLIST_LAMA)) !== [] => self::CHECKLIST_LAMA,
+            $this->reservation === null => self::CHECKLIST,
+            default => self::checklistFor($this->reservation),
+        };
+
+        foreach ($options as $key => $label) {
             $items[] = ['kunci' => $key, 'label' => $label, 'selesai' => in_array($key, $done, true)];
         }
 
@@ -120,11 +171,11 @@ class HealthReport extends Model
     }
 
     /**
-     * Rapor butuh perhatian pemilik bila kondisi umum tidak baik atau ada temuan.
+     * Rapor butuh perhatian pemilik bila kondisi umumnya dicatat tidak baik atau ada temuan.
      */
     public function perluPerhatian(): bool
     {
-        return $this->kondisi_umum !== self::KONDISI_BAIK || filled($this->temuan);
+        return $this->kondisi_umum === self::KONDISI_PERLU_PERHATIAN || filled($this->temuan);
     }
 
     /**
@@ -133,6 +184,20 @@ class HealthReport extends Model
     public function nomor(): string
     {
         return 'HR-'.str_pad((string) $this->id, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Nomor ID sembilan angka pada card: tanggal layanan + nomor reservasi, mis. "261 • 116 • 241".
+     */
+    public function nomorCard(): string
+    {
+        $date = ($this->reservation?->tanggal ?? $this->created_at)->format('ymd');
+
+        return implode(' • ', [
+            substr($date, 0, 3),
+            substr($date, 3),
+            str_pad((string) $this->reservation_id, 3, '0', STR_PAD_LEFT),
+        ]);
     }
 
     /**
