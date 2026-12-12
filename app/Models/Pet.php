@@ -18,6 +18,7 @@ class Pet extends Model
         'gender',
         'breed',
         'age',
+        'age_years',
         'age_months',
         'weight_kg',
         'hotel_size',

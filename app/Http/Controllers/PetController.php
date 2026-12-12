@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pet;
+use App\Models\Reservation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PetController extends Controller
@@ -36,6 +38,21 @@ class PetController extends Controller
         if (is_string($request->input('weight_kg'))) {
             $request->merge(['weight_kg' => str_replace(',', '.', trim($request->input('weight_kg')))]);
         }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function validationMessages(): array
+    {
+        return [
+            'species.in' => 'Jenis anabul harus Kucing atau Anjing.',
+            'gender.in' => 'Jenis kelamin harus Jantan atau Betina.',
+            'age.integer' => 'Umur ditulis dalam angka tahun.',
+            'age.min' => 'Umur tidak boleh negatif.',
+            'weight_kg.min' => 'Berat minimal 0,1 kg.',
+            'photo_path.max' => 'Ukuran foto maksimal 2 MB.',
+        ];
     }
 
     private function preparePayload(Request $request, array $validated, ?Pet $existingPet = null): array
@@ -120,14 +137,14 @@ class PetController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'species' => ['required', 'string', 'max:50'],
-            'gender' => ['required', 'string', 'max:20'],
+            'species' => ['required', Rule::in(['Kucing', 'Anjing'])],
+            'gender' => ['required', Rule::in(['Jantan', 'Betina'])],
             'breed' => ['required', 'string', 'max:100'],
-            'age' => ['nullable', 'string', 'max:50'],
+            'age' => ['nullable', 'integer', 'min:0', 'max:40'],
             'weight_kg' => ['required', 'numeric', 'min:0.1', 'max:200'],
             'photo_path' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ], $this->validationMessages());
 
         $payload = $this->preparePayload($request, $validated);
         $pet = Pet::create($payload);
@@ -173,14 +190,14 @@ class PetController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'species' => ['required', 'string', 'max:50'],
-            'gender' => ['required', 'string', 'max:20'],
+            'species' => ['required', Rule::in(['Kucing', 'Anjing'])],
+            'gender' => ['required', Rule::in(['Jantan', 'Betina'])],
             'breed' => ['required', 'string', 'max:100'],
-            'age' => ['nullable', 'string', 'max:50'],
+            'age' => ['nullable', 'integer', 'min:0', 'max:40'],
             'weight_kg' => ['required', 'numeric', 'min:0.1', 'max:200'],
             'photo_path' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ], $this->validationMessages());
 
         $payload = $this->preparePayload($request, $validated, $pet);
         $pet->update($payload);
@@ -203,6 +220,21 @@ class PetController extends Controller
         $this->authorizeOwner($request, $pet);
 
         $petName = $pet->name;
+
+        $hasActiveReservation = Reservation::query()
+            ->where('pet_id', $pet->id)
+            ->whereIn('status', [Reservation::MENUNGGU_PEMBAYARAN, Reservation::MENUNGGU_VERIFIKASI, Reservation::DISETUJUI])
+            ->exists();
+
+        if ($hasActiveReservation) {
+            $message = "{$petName} masih punya reservasi aktif, jadi belum bisa dihapus. Hapus setelah reservasinya selesai atau dibatalkan.";
+
+            if ($this->isApiRequest($request)) {
+                return response()->json(['success' => false, 'message' => $message], 422);
+            }
+
+            return redirect()->route('anabul.index')->withErrors(['pet' => $message]);
+        }
 
         if (! empty($pet->photo_path) && str_starts_with($pet->photo_path, 'storage/')) {
             Storage::disk('public')->delete(substr($pet->photo_path, 8));

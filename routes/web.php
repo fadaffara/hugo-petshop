@@ -120,6 +120,21 @@ Route::middleware(['auth', 'role:user'])->group(function () {
                     Reservation::MENUNGGU_VERIFIKASI,
                     Reservation::DISETUJUI,
                 ])
+                // Abaikan DP yang sudah lewat batas bayar dan jadwal yang sudah lewat (WIB);
+                // Pet Hotel yang sedang menginap tetap tampil sampai tanggal check-out.
+                ->where(function ($query) {
+                    $query->where('status', '!=', Reservation::MENUNGGU_PEMBAYARAN)
+                        ->orWhereNull('batas_bayar_at')
+                        ->orWhere('batas_bayar_at', '>', now());
+                })
+                ->where(function ($query) {
+                    $query->whereDate('tanggal', '>', today())
+                        ->orWhere(function ($query) {
+                            $query->whereDate('tanggal', today())
+                                ->where(fn ($query) => $query->whereNull('jam')->orWhere('jam', '>=', now()->format('H:i')));
+                        })
+                        ->orWhereDate('tanggal_checkout', '>=', today());
+                })
                 ->orderBy('tanggal')
                 ->orderBy('jam')
                 ->first();
