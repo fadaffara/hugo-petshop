@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\HealthReport;
 use App\Models\Reservation;
 use App\Models\ScheduleSetting;
 use App\Models\Service;
@@ -300,6 +301,25 @@ test('rekap modal defaults to this month and counts reservations per chosen cate
         ->assertSee('0 reservasi akan diexport');
 });
 
+test('rekap panel recounts through a plain form submit and keeps the list filters', function () {
+    storedReservation(Service::create(['name' => 'Paket Kucing', 'category' => 'grooming', 'price' => 80000]), '2026-12-02', Reservation::DISETUJUI);
+    storedReservation(manualPetHotelService(), '2026-12-15', Reservation::DISETUJUI);
+
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', [
+            'modal' => 'rekap',
+            'q' => 'Milo',
+            'rekap_dari' => '2026-12-01',
+            'rekap_sampai' => '2026-12-31',
+            'kategori' => ['', 'pet_hotel'],
+        ]))
+        ->assertOk()
+        ->assertSee('1 reservasi akan diexport')
+        ->assertSee('Perbarui jumlah')
+        ->assertSee('<input type="hidden" name="q" value="Milo">', false)
+        ->assertDontSee('<noscript>', false);
+});
+
 test('rekap download buttons stay disabled until the export route exists', function () {
     $this->actingAs(reservasiAdmin())
         ->get(route('admin.reservasi.index', ['modal' => 'rekap']))
@@ -328,6 +348,28 @@ test('reservation detail shows health report actions for approved and finished r
     'approved' => [Reservation::DISETUJUI, ['Tandai selesai &amp; isi report']],
     'finished' => [Reservation::SELESAI, ['Unduh card', 'Lihat card']],
 ]);
+
+test('finished reservation detail links to its health report only after the report is filled in', function () {
+    // Rapor lain lebih dulu dibuat agar id rapor berbeda dari id reservasi.
+    HealthReport::factory()->create();
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::SELESAI);
+    $detailUrl = route('admin.reservasi.index', ['detail' => $reservation->id]);
+
+    $this->actingAs(reservasiAdmin())
+        ->get($detailUrl)
+        ->assertOk()
+        ->assertSee('title="Health Report belum diisi"', false);
+
+    HealthReport::factory()->create();
+    $report = HealthReport::factory()->create(['reservation_id' => $reservation->id]);
+
+    expect($report->id)->not->toBe($reservation->id);
+
+    $this->get($detailUrl)
+        ->assertOk()
+        ->assertSee('href="'.route('admin.health-report.show', $report).'"', false)
+        ->assertDontSee('title="Health Report belum diisi"', false);
+});
 
 function groomingPackage(): Service
 {

@@ -597,8 +597,9 @@
                             @endif
                         @elseif ($detail->status === \App\Models\Reservation::SELESAI)
                             @php
-                                $unduhCardUrl = $routeIfReady('admin.health-report.download', ['reservation' => $detail->id]);
-                                $lihatCardUrl = $routeIfReady('admin.health-report.show', ['reservation' => $detail->id]);
+                                $healthReport = $detail->healthReport;
+                                $unduhCardUrl = $healthReport ? $routeIfReady('admin.health-report.download', ['healthReport' => $healthReport]) : null;
+                                $lihatCardUrl = $healthReport ? $routeIfReady('admin.health-report.show', ['healthReport' => $healthReport]) : null;
                             @endphp
                             @if ($unduhCardUrl)
                                 <x-button variant="ghost" size="md" :href="$unduhCardUrl">Unduh card</x-button>
@@ -608,7 +609,7 @@
                             @if ($lihatCardUrl)
                                 <x-button variant="primary" size="md" :href="$lihatCardUrl">Lihat card</x-button>
                             @else
-                                <span role="button" aria-disabled="true" title="Menunggu modul Health Report" class="{{ $pendingButtonClass }} bg-action-primary text-action-on-primary">Lihat card</span>
+                                <span role="button" aria-disabled="true" title="Health Report belum diisi" class="{{ $pendingButtonClass }} bg-action-primary text-action-on-primary">Lihat card</span>
                             @endif
                         @else
                             <a href="{{ $closeDetailUrl }}" class="inline-flex h-12 items-center justify-center rounded-pill bg-bg-inverse px-6 text-ui-button font-semibold leading-none text-text-inverse transition-colors hover:bg-bg-inverse-raised">Tutup</a>
@@ -843,23 +844,23 @@
             @endif
         @endif
 
-        {{-- ================= MODAL REKAP DATA ================= --}}
+        {{-- ================= PANEL REKAP DATA (tanpa JavaScript) ================= --}}
         @if ($modal === 'rekap' && $rekap)
             @php
-                $rekapBaseQuery = array_merge(request()->except(['rentang', 'rekap_dari', 'rekap_sampai']), ['modal' => 'rekap']);
+                $rekapBaseQuery = array_merge(request()->except(['rentang', 'rekap_dari', 'rekap_sampai']), ['modal' => 'rekap', 'kategori' => $rekap['kategori'] ?: ['']]);
                 $rekapPresets = ['hari_ini' => 'Hari ini', 'minggu_ini' => 'Minggu ini', 'bulan_ini' => 'Bulan ini'];
                 $rekapDateFieldClass = 'flex h-11 flex-1 items-center gap-2.5 rounded-pill border border-border-default bg-brand-yellow-50 px-4 focus-within:border-border-strong';
             @endphp
-            <div class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-bg-inverse/40 p-4">
-                <a href="{{ $closeModalUrl }}" aria-label="Tutup rekap data" class="absolute inset-0"></a>
+            <div class="fixed inset-0 z-50 flex justify-end bg-bg-inverse/40">
+                <a href="{{ $closeModalUrl }}" aria-label="Tutup rekap data" class="flex-1"></a>
 
                 <section
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="rekap-modal-title"
-                    class="relative w-full max-w-[520px] rounded-2xl bg-bg-surface p-6 shadow-xl"
+                    class="flex h-full w-full max-w-[520px] flex-col bg-bg-surface shadow-xl"
                 >
-                    <header class="flex items-start gap-3">
+                    <header class="flex items-start gap-3 border-b border-border-default px-6 py-5">
                         <span class="grid size-12 shrink-0 place-items-center rounded-full bg-status-approved-bg text-status-approved-fg" aria-hidden="true">
                             <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linejoin="round" />
@@ -876,67 +877,72 @@
                         </a>
                     </header>
 
-                    <form method="GET" action="{{ $rekap['exportUrl'] ?? route('admin.reservasi.index') }}" class="mt-5 space-y-4" data-rekap-form>
-                        @if (! $rekap['exportUrl'])
-                            <input type="hidden" name="modal" value="rekap">
-                        @endif
+                    <form method="GET" action="{{ route('admin.reservasi.index') }}" class="flex min-h-0 flex-1 flex-col">
+                        <input type="hidden" name="modal" value="rekap">
+                        @foreach (array_filter($filters) as $filterName => $filterValue)
+                            <input type="hidden" name="{{ $filterName }}" value="{{ $filterValue }}">
+                        @endforeach
+                        {{-- Nilai kosong: bila semua kategori tidak dicentang, jumlahnya 0 (bukan kembali ke semua kategori). --}}
+                        <input type="hidden" name="kategori[]" value="">
 
-                        <section class="space-y-2">
-                            <h3 class="{{ $eyebrowClass }}">Rentang tanggal</h3>
-                            <div class="flex flex-wrap gap-2">
-                                @foreach ($rekapPresets as $presetKey => $presetLabel)
-                                    <a href="{{ route('admin.reservasi.index', array_merge($rekapBaseQuery, ['rentang' => $presetKey])) }}" class="{{ $rekap['preset'] === $presetKey ? $pillActiveClass : $pillIdleClass }}">
-                                        {{ $presetLabel }}
-                                    </a>
-                                @endforeach
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <label class="{{ $rekapDateFieldClass }}">
-                                    <svg class="size-5 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
-                                    <span class="sr-only">Dari tanggal</span>
-                                    <input type="date" name="rekap_dari" value="{{ $rekap['date_from'] }}" class="w-full min-w-0 border-0 bg-transparent p-0 text-dashboard-body text-text-primary focus:outline-none focus:ring-0">
-                                </label>
-                                <span class="text-text-tertiary" aria-hidden="true">–</span>
-                                <label class="{{ $rekapDateFieldClass }}">
-                                    <svg class="size-5 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
-                                    <span class="sr-only">Sampai tanggal</span>
-                                    <input type="date" name="rekap_sampai" value="{{ $rekap['date_to'] }}" class="w-full min-w-0 border-0 bg-transparent p-0 text-dashboard-body text-text-primary focus:outline-none focus:ring-0">
-                                </label>
-                            </div>
-                        </section>
-
-                        <section class="space-y-2">
-                            <h3 class="{{ $eyebrowClass }}">Kategori layanan</h3>
-                            <div class="flex flex-wrap gap-5">
-                                @foreach ([\App\Models\Reservation::LAYANAN_GROOMING => 'Grooming', \App\Models\Reservation::LAYANAN_PET_HOTEL => 'Pet Hotel'] as $kategoriValue => $kategoriLabel)
-                                    <label class="inline-flex cursor-pointer items-center gap-2 text-dashboard-body text-text-primary">
-                                        <input type="checkbox" name="kategori[]" value="{{ $kategoriValue }}" @checked(in_array($kategoriValue, $rekap['kategori'], true)) class="size-5 cursor-pointer rounded accent-bg-inverse">
-                                        {{ $kategoriLabel }}
+                        <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                            <section class="space-y-2">
+                                <h3 class="{{ $eyebrowClass }}">Rentang tanggal</h3>
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach ($rekapPresets as $presetKey => $presetLabel)
+                                        <a href="{{ route('admin.reservasi.index', array_merge($rekapBaseQuery, ['rentang' => $presetKey])) }}" class="{{ $rekap['preset'] === $presetKey ? $pillActiveClass : $pillIdleClass }}">
+                                            {{ $presetLabel }}
+                                        </a>
+                                    @endforeach
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <label class="{{ $rekapDateFieldClass }}">
+                                        <svg class="size-5 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                                        <span class="sr-only">Dari tanggal</span>
+                                        <input type="date" name="rekap_dari" value="{{ $rekap['date_from'] }}" class="w-full min-w-0 border-0 bg-transparent p-0 text-dashboard-body text-text-primary focus:outline-none focus:ring-0">
                                     </label>
-                                @endforeach
-                            </div>
-                        </section>
+                                    <span class="text-text-tertiary" aria-hidden="true">–</span>
+                                    <label class="{{ $rekapDateFieldClass }}">
+                                        <svg class="size-5 shrink-0 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                                        <span class="sr-only">Sampai tanggal</span>
+                                        <input type="date" name="rekap_sampai" value="{{ $rekap['date_to'] }}" class="w-full min-w-0 border-0 bg-transparent p-0 text-dashboard-body text-text-primary focus:outline-none focus:ring-0">
+                                    </label>
+                                </div>
+                            </section>
 
-                        <section class="space-y-1">
-                            <h3 class="{{ $eyebrowClass }}">Isi file</h3>
-                            <p class="text-ui-caption text-text-secondary">No. reservasi, tanggal &amp; jam, pelanggan, No. HP, hewan, paket, DP, status, sumber (online / manual).</p>
-                        </section>
+                            <section class="space-y-2">
+                                <h3 class="{{ $eyebrowClass }}">Kategori layanan</h3>
+                                <div class="flex flex-wrap gap-5">
+                                    @foreach ([\App\Models\Reservation::LAYANAN_GROOMING => 'Grooming', \App\Models\Reservation::LAYANAN_PET_HOTEL => 'Pet Hotel'] as $kategoriValue => $kategoriLabel)
+                                        <label class="inline-flex cursor-pointer items-center gap-2 text-dashboard-body text-text-primary">
+                                            <input type="checkbox" name="kategori[]" value="{{ $kategoriValue }}" @checked(in_array($kategoriValue, $rekap['kategori'], true)) class="size-5 cursor-pointer rounded accent-bg-inverse">
+                                            {{ $kategoriLabel }}
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </section>
 
-                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-muted px-4 py-3">
-                            <p class="font-semibold text-text-primary">{{ $rekap['count'] }} reservasi akan diexport</p>
-                            <noscript>
-                                <button type="submit" formaction="{{ route('admin.reservasi.index') }}" name="modal" value="rekap" class="text-dashboard-label font-semibold text-text-secondary underline hover:text-text-primary">
+                            <section class="space-y-1">
+                                <h3 class="{{ $eyebrowClass }}">Isi file</h3>
+                                <p class="text-ui-caption text-text-secondary">No. reservasi, tanggal &amp; jam, pelanggan, No. HP, hewan, paket, DP, status, sumber (online / manual).</p>
+                            </section>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-muted px-4 py-3">
+                                <p class="font-semibold text-text-primary">{{ $rekap['count'] }} reservasi akan diexport</p>
+                                <button type="submit" class="cursor-pointer text-dashboard-label font-semibold text-text-secondary underline hover:text-text-primary">
                                     Perbarui jumlah
                                 </button>
-                            </noscript>
+                                <p class="w-full text-ui-caption text-text-tertiary">Klik "Perbarui jumlah" setelah mengganti tanggal atau kategori.</p>
+                            </div>
                         </div>
 
-                        <div class="flex flex-wrap justify-end gap-2">
+                        <footer class="flex flex-wrap justify-end gap-2 border-t border-border-default px-6 py-4">
                             @foreach (['pdf' => ['Unduh .pdf', 'bg-[#ff5c5c] text-text-primary'], 'xlsx' => ['Unduh .xlsx', 'bg-[#5ef59a] text-text-primary']] as $formatValue => [$formatLabel, $formatClass])
                                 <button
                                     type="submit"
                                     name="format"
                                     value="{{ $formatValue }}"
+                                    @if ($rekap['exportUrl']) formaction="{{ $rekap['exportUrl'] }}" @endif
                                     @disabled(! $rekap['exportUrl'] || $rekap['count'] === 0)
                                     @if (! $rekap['exportUrl']) title="Menunggu modul Rekap Laporan" @endif
                                     class="inline-flex h-12 cursor-pointer items-center gap-2 rounded-pill px-6 text-ui-button font-semibold leading-none transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 {{ $formatClass }}"
@@ -946,39 +952,10 @@
                                 </button>
                             @endforeach
                             <x-button variant="ghost" size="md" :href="$closeModalUrl">Batal</x-button>
-                        </div>
+                        </footer>
                     </form>
                 </section>
             </div>
-
-            <script>
-                (() => {
-                    // Jumlah reservasi diperbarui otomatis saat rentang tanggal atau kategori diganti.
-                    const form = document.querySelector('[data-rekap-form]');
-
-                    form.addEventListener('change', (event) => {
-                        if (! event.target.matches('[name="rekap_dari"], [name="rekap_sampai"], [name="kategori[]"]')) {
-                            return;
-                        }
-
-                        const url = new URL(@json(route('admin.reservasi.index')));
-                        url.searchParams.set('modal', 'rekap');
-
-                        new FormData(form).forEach((value, key) => {
-                            if (['rekap_dari', 'rekap_sampai', 'kategori[]'].includes(key)) {
-                                url.searchParams.append(key, value);
-                            }
-                        });
-
-                        if (! url.searchParams.has('kategori[]')) {
-                            // Tanpa kategori tercentang: kirim nilai kosong agar tidak kembali ke bawaan "semua kategori".
-                            url.searchParams.append('kategori[]', '');
-                        }
-
-                        window.location.assign(url.toString());
-                    });
-                })();
-            </script>
         @endif
 
         {{-- ================= MODAL TAMBAH RESERVASI MANUAL ================= --}}
