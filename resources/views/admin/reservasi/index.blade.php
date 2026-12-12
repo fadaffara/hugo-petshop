@@ -1390,10 +1390,10 @@
                             <h3 class="{{ $eyebrowClass }}">Pembayaran DP</h3>
                             <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                 @foreach ($pembayaranOptions as $pembayaranValue => [$pembayaranJudul, $pembayaranKeterangan, $pembayaranIkon])
-                                    <label class="flex cursor-pointer gap-3 rounded-xl border border-border-default bg-bg-surface p-4 transition-colors hover:bg-bg-subtle has-[:checked]:border-[1.5px] has-[:checked]:border-border-strong has-[:checked]:bg-bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action-primary/40">
-                                        <input type="radio" form="manual-store-form" name="pembayaran" value="{{ $pembayaranValue }}" @checked($pembayaranTerpilih === $pembayaranValue) class="mt-0.5 size-5 shrink-0 cursor-pointer accent-bg-inverse">
-                                        <span>
-                                            <span class="flex items-center gap-1.5 font-semibold text-text-primary">
+                                    <label class="flex cursor-pointer gap-2.5 rounded-xl border border-border-default bg-bg-surface p-3.5 transition-colors hover:bg-bg-subtle has-[:checked]:border-border-strong has-[:checked]:bg-bg-muted has-[:checked]:ring-1 has-[:checked]:ring-inset has-[:checked]:ring-border-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action-primary/40">
+                                        <input type="radio" form="manual-store-form" name="pembayaran" value="{{ $pembayaranValue }}" @checked($pembayaranTerpilih === $pembayaranValue) class="size-5 shrink-0 cursor-pointer accent-bg-inverse">
+                                        <span class="min-w-0">
+                                            <span class="flex items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold leading-5 text-text-primary">
                                                 @if ($pembayaranIkon === 'clock')
                                                     <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                                         <circle cx="12" cy="12" r="9" />
