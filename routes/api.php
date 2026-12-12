@@ -4,9 +4,18 @@ use App\Http\Controllers\Admin\PaketController;
 use App\Http\Controllers\PetController;
 use Illuminate\Support\Facades\Route;
 
-Route::apiResource('pets', PetController::class);
-Route::apiResource('paket', PaketController::class);
-Route::apiResource('services', PaketController::class)->parameters(['services' => 'paket']);
+// Anabul: wajib login (Postman: Authorization > Basic Auth), tiap pelanggan hanya bisa mengakses anabulnya sendiri.
+Route::apiResource('pets', PetController::class)->middleware('auth.basic');
+
+// Paket: data boleh dibaca siapa saja; yang mengubah data wajib login admin.
+Route::apiResource('paket', PaketController::class)->only(['index', 'show']);
+Route::apiResource('services', PaketController::class)->parameters(['services' => 'paket'])->only(['index', 'show']);
+
+Route::middleware(['auth.basic', 'role:admin'])->group(function () {
+    Route::apiResource('paket', PaketController::class)->except(['index', 'show']);
+    Route::apiResource('services', PaketController::class)->parameters(['services' => 'paket'])->except(['index', 'show']);
+});
+
 use App\Http\Controllers\Admin\GaleriController;
 use App\Http\Controllers\Admin\PengaturanController;
 
