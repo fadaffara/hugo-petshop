@@ -13,7 +13,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -122,9 +121,9 @@ class ReservasiController extends Controller
     /**
      * State modal "Rekap data": rentang tanggal (bawaan bulan ini), kategori layanan, dan jumlah reservasi yang akan diexport.
      *
-     * Unduhan PDF/Excel ditangani rute admin.rekap.export (modul Rekap Laporan). Selama rute itu belum ada, tombol unduh nonaktif.
+     * Unduhan PDF/Excel ditangani RekapController::export().
      *
-     * @return array{preset: ?string, date_from: string, date_to: string, kategori: list<string>, count: int, exportUrl: ?string}
+     * @return array{preset: ?string, date_from: string, date_to: string, kategori: list<string>, count: int}
      */
     private function buildRekapState(Request $request): array
     {
@@ -152,25 +151,12 @@ class ReservasiController extends Controller
             (array) $request->query('kategori', [Reservation::LAYANAN_GROOMING, Reservation::LAYANAN_PET_HOTEL]),
         ));
 
-        $isPetHotel = fn ($query) => $query
-            ->where('jenis_layanan', Reservation::LAYANAN_PET_HOTEL)
-            ->orWhereHas('service', fn ($service) => $service->where('category', 'pet-hotel'));
-
-        $count = $kategori === [] ? 0 : Reservation::query()
-            ->whereDate('tanggal', '>=', $dateFrom)
-            ->whereDate('tanggal', '<=', $dateTo)
-            ->when(count($kategori) === 1, fn ($query) => $kategori[0] === Reservation::LAYANAN_PET_HOTEL
-                ? $query->where($isPetHotel)
-                : $query->whereNot($isPetHotel))
-            ->count();
-
         return [
             'preset' => $preset,
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
             'kategori' => $kategori,
-            'count' => $count,
-            'exportUrl' => Route::has('admin.rekap.export') ? route('admin.rekap.export') : null,
+            'count' => Reservation::query()->untukRekap($dateFrom, $dateTo, $kategori)->count(),
         ];
     }
 

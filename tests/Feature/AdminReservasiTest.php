@@ -320,11 +320,11 @@ test('rekap panel recounts through a plain form submit and keeps the list filter
         ->assertDontSee('<noscript>', false);
 });
 
-test('rekap download buttons stay disabled until the export route exists', function () {
+test('rekap download buttons submit the panel to the export route', function () {
     $this->actingAs(reservasiAdmin())
         ->get(route('admin.reservasi.index', ['modal' => 'rekap']))
         ->assertOk()
-        ->assertSee('title="Menunggu modul Rekap Laporan"', false)
+        ->assertSee('formaction="'.route('admin.rekap.export').'"', false)
         ->assertSee('Unduh .pdf')
         ->assertSee('Unduh .xlsx');
 });

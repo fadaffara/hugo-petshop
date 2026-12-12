@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\PaketController;
 use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\PengaturanController;
+use App\Http\Controllers\Admin\RekapController;
 use App\Http\Controllers\Admin\ReservasiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -191,6 +192,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('/reservasi/{reservation}/tandai-bayar', [ReservasiController::class, 'tandaiBayar'])->name('reservasi.tandai-bayar');
     Route::patch('/reservasi/{reservation}/batalkan', [ReservasiController::class, 'batalkan'])->name('reservasi.batalkan');
     Route::patch('/reservasi/{reservation}/selesai', [ReservasiController::class, 'selesai'])->name('reservasi.selesai');
+    Route::get('/rekap/unduh', [RekapController::class, 'export'])->name('rekap.export');
 });
 
 Route::middleware(['auth', 'role:user'])->group(function () {

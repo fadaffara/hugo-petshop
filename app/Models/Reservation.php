@@ -179,6 +179,26 @@ class Reservation extends Model
     }
 
     /**
+     * Reservasi untuk rekap laporan: tanggal layanan dalam rentang dan kategori layanan yang dicentang.
+     *
+     * @param  Builder<Reservation>  $query
+     * @param  array<int, string|null>  $kategori  LAYANAN_GROOMING dan/atau LAYANAN_PET_HOTEL; kosong berarti tidak ada hasil.
+     * @return Builder<Reservation>
+     */
+    public function scopeUntukRekap(Builder $query, string $dateFrom, string $dateTo, array $kategori): Builder
+    {
+        $isPetHotel = fn (Builder $query) => $query
+            ->where('jenis_layanan', self::LAYANAN_PET_HOTEL)
+            ->orWhereHas('service', fn (Builder $service) => $service->where('category', 'pet-hotel'));
+
+        return $query
+            ->whereDate('tanggal', '>=', $dateFrom)
+            ->whereDate('tanggal', '<=', $dateTo)
+            ->unless(in_array(self::LAYANAN_PET_HOTEL, $kategori, true), fn (Builder $query) => $query->whereNot($isPetHotel))
+            ->unless(in_array(self::LAYANAN_GROOMING, $kategori, true), fn (Builder $query) => $query->where($isPetHotel));
+    }
+
+    /**
      * Reservasi yang masih memakai kuota: sudah bayar / disetujui / selesai,
      * atau menunggu pembayaran yang batas bayarnya belum lewat.
      *
@@ -208,6 +228,11 @@ class Reservation extends Model
         } while (static::query()->where('kode_booking', $code)->exists());
 
         return $code;
+    }
+
+    public function isPetHotel(): bool
+    {
+        return $this->jenis_layanan === self::LAYANAN_PET_HOTEL || $this->service?->category === 'pet-hotel';
     }
 
     public function labelStatus(): string

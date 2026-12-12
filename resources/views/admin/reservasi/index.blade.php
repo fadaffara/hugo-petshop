@@ -913,6 +913,10 @@
                         <input type="hidden" name="kategori[]" value="">
 
                         <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                            @error('rekap')
+                                <p role="alert" class="rounded-lg bg-status-cancelled-bg px-4 py-3 text-dashboard-body text-status-cancelled-fg">{{ $message }}</p>
+                            @enderror
+
                             <section class="space-y-2">
                                 <h3 class="{{ $eyebrowClass }}">Rentang tanggal</h3>
                                 <div class="flex flex-wrap gap-2">
@@ -969,9 +973,8 @@
                                     type="submit"
                                     name="format"
                                     value="{{ $formatValue }}"
-                                    @if ($rekap['exportUrl']) formaction="{{ $rekap['exportUrl'] }}" @endif
-                                    @disabled(! $rekap['exportUrl'] || $rekap['count'] === 0)
-                                    @if (! $rekap['exportUrl']) title="Menunggu modul Rekap Laporan" @endif
+                                    formaction="{{ route('admin.rekap.export') }}"
+                                    @disabled($rekap['count'] === 0)
                                     class="inline-flex h-12 cursor-pointer items-center gap-2 rounded-pill px-6 text-ui-button font-semibold leading-none transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 {{ $formatClass }}"
                                 >
                                     {{ $formatLabel }}
