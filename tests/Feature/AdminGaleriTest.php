@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Gallery;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -11,6 +12,13 @@ use Tests\TestCase;
 class AdminGaleriTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_ADMIN]));
+    }
 
     public function test_admin_gallery_page_can_be_rendered(): void
     {
@@ -84,7 +92,7 @@ class AdminGaleriTest extends TestCase
         $gallery = Gallery::create([
             'title' => 'Judul lama',
             'category' => 'toko',
-            'image' => 'storage/' . $oldPath,
+            'image' => 'storage/'.$oldPath,
             'alt' => 'Judul lama',
             'visible' => true,
             'sort_order' => 1,
@@ -118,7 +126,7 @@ class AdminGaleriTest extends TestCase
         $gallery = Gallery::create([
             'title' => 'Foto sementara',
             'category' => 'grooming',
-            'image' => 'storage/' . $storedPath,
+            'image' => 'storage/'.$storedPath,
             'alt' => 'Foto sementara',
             'visible' => true,
             'sort_order' => 1,

@@ -96,7 +96,7 @@ class PengaturanController extends Controller
             }
 
             $stored = $request->file('qris_image')->store('settings', 'public');
-            $qrisPath = 'storage/' . $stored;
+            $qrisPath = 'storage/'.$stored;
         }
 
         $setting->update([
@@ -129,18 +129,8 @@ class PengaturanController extends Controller
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
 
-        /** @var User|null $admin */
+        /** @var User $admin */
         $admin = $request->user();
-
-        if (! $admin) {
-            $admin = User::query()->firstOrCreate(
-                ['email' => 'julio@hugopetshop.id'],
-                [
-                    'name' => 'Julio Adinugroho',
-                    'password' => Hash::make('password'),
-                ]
-            );
-        }
 
         if (! Hash::check($validated['current_password'], $admin->password)) {
             throw ValidationException::withMessages([

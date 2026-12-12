@@ -147,7 +147,7 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::delete('/anabul/{pet}', [PetController::class, 'destroy'])->name('anabul.destroy');
 });
 
-Route::prefix('admin/galeri')->name('admin.galeri.')->group(function () {
+Route::middleware(['auth', 'role:admin'])->prefix('admin/galeri')->name('admin.galeri.')->group(function () {
     Route::get('/', [GaleriController::class, 'index'])->name('index');
     Route::get('/create', [GaleriController::class, 'create'])->name('create');
     Route::post('/', [GaleriController::class, 'store'])->name('store');
@@ -157,7 +157,7 @@ Route::prefix('admin/galeri')->name('admin.galeri.')->group(function () {
     Route::delete('/{gallery}', [GaleriController::class, 'destroy'])->name('destroy');
 });
 
-Route::prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () {
+Route::middleware(['auth', 'role:admin'])->prefix('admin/pengaturan')->name('admin.pengaturan.')->group(function () {
     Route::get('/', [PengaturanController::class, 'index'])->name('index');
     Route::put('/profil', [PengaturanController::class, 'updateProfile'])->name('profile');
     Route::put('/pembayaran', [PengaturanController::class, 'updatePayment'])->name('payment');
