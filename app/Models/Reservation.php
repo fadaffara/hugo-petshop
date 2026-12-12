@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -28,6 +29,8 @@ class Reservation extends Model
     public const SELESAI = 'selesai';
 
     public const DIBATALKAN = 'dibatalkan';
+
+    public const ALASAN_TELAT_BAYAR = 'Telat pembayaran, DP tidak masuk sampai batas waktu.';
 
     public const LAYANAN_GROOMING = 'grooming';
 
@@ -216,6 +219,25 @@ class Reservation extends Model
                         });
                 });
         });
+    }
+
+    /**
+     * Batalkan reservasi yang DP-nya belum masuk sampai batas bayar. Reservasi yang buktinya sedang
+     * diverifikasi admin tidak ikut dibatalkan.
+     *
+     * @return int jumlah reservasi yang dibatalkan
+     */
+    public static function cancelOverdue(): int
+    {
+        return static::query()
+            ->where('status', self::MENUNGGU_PEMBAYARAN)
+            ->where('batas_bayar_at', '<=', now())
+            ->update([
+                'status' => self::DIBATALKAN,
+                'dibatalkan_at' => DB::raw('batas_bayar_at'),
+                'dibatalkan_oleh' => 'sistem',
+                'alasan_batal' => self::ALASAN_TELAT_BAYAR,
+            ]);
     }
 
     /**

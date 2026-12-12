@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CancelOverdueReservations;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => RoleMiddleware::class,
         ]);
+
+        // Paling depan, supaya reservasi dari URL sudah dibaca dengan status terbarunya.
+        $middleware->web(prepend: [CancelOverdueReservations::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

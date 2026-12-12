@@ -467,6 +467,7 @@ test('admin marks an unpaid deposit as paid in cash or by transfer', function (a
 ]);
 
 test('a late grooming payment is refused when the released slot was taken', function () {
+    Setting::current()->update(['automatic_cancellation' => false]);
     ScheduleSetting::current()->update(['kuota_grooming_per_jam' => 1]);
     $service = groomingPackage();
     $late = storedReservation($service, '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN, ['jam' => '10:00', 'batas_bayar_at' => now()->subMinute()]);
@@ -480,6 +481,7 @@ test('a late grooming payment is refused when the released slot was taken', func
 });
 
 test('a late grooming payment is accepted while the slot is still free', function () {
+    Setting::current()->update(['automatic_cancellation' => false]);
     ScheduleSetting::current()->update(['kuota_grooming_per_jam' => 1]);
     $late = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN, ['jam' => '10:00', 'batas_bayar_at' => now()->subMinute()]);
 
@@ -491,6 +493,7 @@ test('a late grooming payment is accepted while the slot is still free', functio
 });
 
 test('a late pet hotel payment is refused when a cage is no longer free every night', function () {
+    Setting::current()->update(['automatic_cancellation' => false]);
     ScheduleSetting::current()->update(['kapasitas_kucing' => 1]);
     $service = manualPetHotelService();
     $stay = ['jenis_layanan' => Reservation::LAYANAN_PET_HOTEL, 'jenis_hewan' => 'kucing'];
@@ -503,6 +506,38 @@ test('a late pet hotel payment is refused when a cage is no longer free every ni
 
     expect($late->refresh()->status)->toBe(Reservation::MENUNGGU_PEMBAYARAN);
 });
+
+test('opening a page cancels reservations whose deposit is overdue', function () {
+    $deadline = now()->subMinutes(5);
+    $late = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN, ['batas_bayar_at' => $deadline]);
+
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', ['detail' => $late->id]))
+        ->assertOk()
+        ->assertSee('Dibatalkan otomatis')
+        ->assertSee(Reservation::ALASAN_TELAT_BAYAR)
+        ->assertSee('Kedaluwarsa')
+        ->assertDontSee('Tandai sudah bayar');
+
+    $late->refresh();
+
+    expect($late->status)->toBe(Reservation::DIBATALKAN)
+        ->and($late->dibatalkan_oleh)->toBe('sistem')
+        ->and($late->dibatalkan_at->equalTo($deadline))->toBeTrue();
+});
+
+test('automatic cancellation leaves other reservations alone', function (string $status, int $minutesUntilDeadline, bool $isEnabled) {
+    Setting::current()->update(['automatic_cancellation' => $isEnabled]);
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', $status, ['batas_bayar_at' => now()->addMinutes($minutesUntilDeadline)]);
+
+    $this->actingAs(reservasiAdmin())->get(route('admin.reservasi.index'))->assertOk();
+
+    expect($reservation->refresh()->status)->toBe($status);
+})->with([
+    'deadline not reached' => [Reservation::MENUNGGU_PEMBAYARAN, 1, true],
+    'proof waiting for admin' => [Reservation::MENUNGGU_VERIFIKASI, -5, true],
+    'setting turned off' => [Reservation::MENUNGGU_PEMBAYARAN, -5, false],
+]);
 
 test('marking a transfer as paid needs the sender name and bank', function () {
     $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN);

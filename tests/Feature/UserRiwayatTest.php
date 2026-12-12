@@ -178,7 +178,8 @@ test('approved, cancelled, and expired reservations show their banners and next 
 
     $this->actingAs($this->customer)
         ->get(route('riwayat.show', $expired))
-        ->assertSee('Batas bayar DP sudah lewat')
+        ->assertSee('Reservasi dibatalkan oleh sistem')
+        ->assertSee(Reservation::ALASAN_TELAT_BAYAR)
         ->assertSee('Buat reservasi baru')
         ->assertDontSee('data-form="bukti-dp"', false);
 });
@@ -291,13 +292,13 @@ test('a proof is refused once the reservation is approved or the payment deadlin
         'approved' => Reservation::factory()->for($this->customer)->create(),
         'expired' => Reservation::factory()->for($this->customer)->menungguPembayaran()->create(['batas_bayar_at' => now()->subMinute()]),
     };
-    $statusBefore = $reservation->status;
+    $statusAfter = $situation === 'expired' ? Reservation::DIBATALKAN : $reservation->status;
 
     $this->actingAs($this->customer)
         ->post(route('riwayat.bukti-dp', $reservation), ['bukti_bayar' => UploadedFile::fake()->image('bukti.jpg')])
         ->assertRedirect(route('riwayat.show', $reservation))
         ->assertSessionHas('error');
 
-    expect($reservation->refresh()->status)->toBe($statusBefore)
+    expect($reservation->refresh()->status)->toBe($statusAfter)
         ->and($reservation->bukti_path)->toBeNull();
 })->with(['approved', 'expired']);
