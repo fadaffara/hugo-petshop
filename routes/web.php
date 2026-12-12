@@ -238,4 +238,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/health-report')->name('
     Route::get('/', [AdminHealthReportController::class, 'index'])->name('index');
     Route::post('/', [AdminHealthReportController::class, 'store'])->name('store');
     Route::get('/{healthReport}', [AdminHealthReportController::class, 'show'])->name('show');
+    Route::get('/{healthReport}/unduh', [AdminHealthReportController::class, 'download'])->name('download');
+    Route::patch('/{reservation}/kirim', [AdminHealthReportController::class, 'kirim'])->name('kirim');
 });
