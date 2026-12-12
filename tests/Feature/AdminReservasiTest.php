@@ -466,6 +466,44 @@ test('admin marks an unpaid deposit as paid in cash or by transfer', function (a
     'transfer' => [['metode' => 'transfer', 'nama_pengirim' => 'Riski', 'bank_pengirim' => 'BCA'], 'transfer_bank', 'Riski'],
 ]);
 
+test('a late grooming payment is refused when the released slot was taken', function () {
+    ScheduleSetting::current()->update(['kuota_grooming_per_jam' => 1]);
+    $service = groomingPackage();
+    $late = storedReservation($service, '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN, ['jam' => '10:00', 'batas_bayar_at' => now()->subMinute()]);
+    storedReservation($service, '2026-12-15', Reservation::DISETUJUI, ['jam' => '10:00']);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route('admin.reservasi.tandai-bayar', $late), ['metode' => 'tunai'])
+        ->assertSessionHasErrors('jadwal');
+
+    expect($late->refresh()->status)->toBe(Reservation::MENUNGGU_PEMBAYARAN);
+});
+
+test('a late grooming payment is accepted while the slot is still free', function () {
+    ScheduleSetting::current()->update(['kuota_grooming_per_jam' => 1]);
+    $late = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN, ['jam' => '10:00', 'batas_bayar_at' => now()->subMinute()]);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route('admin.reservasi.tandai-bayar', $late), ['metode' => 'tunai'])
+        ->assertSessionHasNoErrors();
+
+    expect($late->refresh()->status)->toBe(Reservation::DISETUJUI);
+});
+
+test('a late pet hotel payment is refused when a cage is no longer free every night', function () {
+    ScheduleSetting::current()->update(['kapasitas_kucing' => 1]);
+    $service = manualPetHotelService();
+    $stay = ['jenis_layanan' => Reservation::LAYANAN_PET_HOTEL, 'jenis_hewan' => 'kucing'];
+    $late = storedReservation($service, '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN, $stay + ['tanggal_checkout' => '2026-12-17', 'batas_bayar_at' => now()->subMinute()]);
+    storedReservation($service, '2026-12-16', Reservation::DISETUJUI, $stay + ['tanggal_checkout' => '2026-12-17']);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route('admin.reservasi.tandai-bayar', $late), ['metode' => 'tunai'])
+        ->assertSessionHasErrors('jadwal');
+
+    expect($late->refresh()->status)->toBe(Reservation::MENUNGGU_PEMBAYARAN);
+});
+
 test('marking a transfer as paid needs the sender name and bank', function () {
     $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_PEMBAYARAN);
 

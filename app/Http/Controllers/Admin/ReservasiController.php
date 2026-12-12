@@ -363,6 +363,8 @@ class ReservasiController extends Controller
 
     /**
      * Tandai DP reservasi yang menunggu pembayaran sudah diterima (tunai di toko atau transfer via WhatsApp).
+     *
+     * Slot dilepas begitu batas bayar lewat, jadi pembayaran yang terlambat hanya diterima bila slotnya masih ada.
      */
     public function tandaiBayar(Request $request, Reservation $reservation): RedirectResponse
     {
@@ -382,23 +384,35 @@ class ReservasiController extends Controller
             'bukti_bayar.max' => 'Ukuran bukti transfer maksimal 2 MB.',
         ]);
 
-        $isTransfer = $validated['metode'] === 'transfer';
-        $proofPath = $isTransfer && $request->hasFile('bukti_bayar')
-            ? 'storage/'.$request->file('bukti_bayar')->store('bukti-dp', 'public')
-            : null;
+        DB::transaction(function () use ($request, $validated, $reservation): void {
+            // Baris pengaturan jadwal dikunci seperti saat memesan, supaya slot terakhir tidak terisi dua kali.
+            $setting = ScheduleSetting::query()->lockForUpdate()->first() ?? ScheduleSetting::current();
+            $reservation->refresh();
 
-        $reservation->update([
-            'status' => Reservation::DISETUJUI,
-            'metode_bayar' => $isTransfer ? 'transfer_bank' : 'tunai',
-            'nama_pengirim' => $isTransfer ? $validated['nama_pengirim'] : null,
-            'bank_pengirim' => $isTransfer ? $validated['bank_pengirim'] : null,
-            'bukti_path' => $proofPath ?? $reservation->bukti_path,
-            'bukti_uploaded_at' => $proofPath ? now() : $reservation->bukti_uploaded_at,
-            'dp_dibayar_at' => now(),
-            'disetujui_at' => now(),
-            'disetujui_oleh' => $request->user()->name,
-            'batas_bayar_at' => null,
-        ]);
+            $this->ensureStatus($reservation, [Reservation::MENUNGGU_PEMBAYARAN]);
+
+            if ($reservation->batas_bayar_at?->isPast()) {
+                $this->ensureReleasedSlotIsAvailable($setting, $reservation);
+            }
+
+            $isTransfer = $validated['metode'] === 'transfer';
+            $proofPath = $isTransfer && $request->hasFile('bukti_bayar')
+                ? 'storage/'.$request->file('bukti_bayar')->store('bukti-dp', 'public')
+                : null;
+
+            $reservation->update([
+                'status' => Reservation::DISETUJUI,
+                'metode_bayar' => $isTransfer ? 'transfer_bank' : 'tunai',
+                'nama_pengirim' => $isTransfer ? $validated['nama_pengirim'] : null,
+                'bank_pengirim' => $isTransfer ? $validated['bank_pengirim'] : null,
+                'bukti_path' => $proofPath ?? $reservation->bukti_path,
+                'bukti_uploaded_at' => $proofPath ? now() : $reservation->bukti_uploaded_at,
+                'dp_dibayar_at' => now(),
+                'disetujui_at' => now(),
+                'disetujui_oleh' => $request->user()->name,
+                'batas_bayar_at' => null,
+            ]);
+        });
 
         return $this->backToDetail($reservation, "DP reservasi {$this->nomorTampil($reservation)} ditandai sudah dibayar.");
     }
@@ -457,6 +471,33 @@ class ReservasiController extends Controller
         if (! in_array($reservation->status, $allowedStatuses, true)) {
             throw ValidationException::withMessages([
                 'status' => "Reservasi {$this->nomorTampil($reservation)} sudah berstatus {$reservation->labelStatus()}, aksi ini tidak bisa dilakukan.",
+            ]);
+        }
+    }
+
+    /**
+     * Pastikan slot grooming / kandang Pet Hotel yang sudah dilepas masih kosong untuk reservasi ini.
+     */
+    private function ensureReleasedSlotIsAvailable(ScheduleSetting $setting, Reservation $reservation): void
+    {
+        $date = $reservation->tanggal;
+
+        if ($reservation->isPetHotel()) {
+            $nights = $reservation->tanggal_checkout ? max(1, (int) $date->diffInDays($reservation->tanggal_checkout)) : 1;
+            $fullNight = collect($setting->petHotelAvailability($date, $nights, $reservation->jenis_hewan))
+                ->first(fn (array $night) => $night['sisa'] <= 0);
+            $isAvailable = $fullNight === null;
+            $schedule = $isAvailable ? null : "kandang {$reservation->jenis_hewan} malam ".Carbon::parse($fullNight['tanggal'])->locale('id')->translatedFormat('j M');
+        } else {
+            $time = ScheduleSetting::toHourMinute($reservation->jam);
+            $slot = collect($setting->groomingAvailability($date)['slot'])->firstWhere('jam', $time);
+            $isAvailable = $slot !== null && ! $slot['tutup'] && $slot['sisa'] > 0;
+            $schedule = 'slot '.$date->locale('id')->translatedFormat('j M').' jam '.str_replace(':', '.', (string) $time);
+        }
+
+        if (! $isAvailable) {
+            throw ValidationException::withMessages([
+                'jadwal' => "Batas bayar sudah lewat dan {$schedule} sudah penuh atau ditutup. Batalkan reservasi ini, lalu buat reservasi baru di jadwal lain.",
             ]);
         }
     }
