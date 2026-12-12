@@ -51,9 +51,11 @@ test('status pills group reservations into aktif, selesai, and dibatalkan with c
     $this->actingAs($this->customer)
         ->get(route('riwayat.index', ['status' => 'aktif']))
         ->assertOk()
-        ->assertViewHas('filterCounts', fn ($counts) => $counts->all() === ['semua' => 4, 'aktif' => 2, 'selesai' => 1, 'dibatalkan' => 1])
+        ->assertViewHas('counts', fn ($counts) => $counts->all() === ['semua' => 4, 'aktif' => 2, 'selesai' => 1, 'dibatalkan' => 1])
         ->assertSee('GRM-261216-WAIT')
         ->assertSee('GRM-261216-CHEK')
+        ->assertSee('Semua &middot; 4', false)
+        ->assertSee('Aktif &middot; 2', false)
         ->assertDontSee('GRM-261216-DONE')
         ->assertDontSee('GRM-261216-BTAL');
 
@@ -91,6 +93,16 @@ test('each row explains its status underneath the badge', function (string $situ
     'dibatalkan admin' => ['cancelled', 'Dibatalkan oleh admin'],
 ]);
 
+test('approved rows show the badge without a note underneath', function () {
+    Reservation::factory()->for($this->customer)->create();
+
+    $this->actingAs($this->customer)
+        ->get(route('riwayat.index'))
+        ->assertOk()
+        ->assertSee('Disetujui')
+        ->assertDontSee('Slot terkunci');
+});
+
 // --- Detail reservasi ----------------------------------------------------------
 
 test('customers cannot open another customer reservation detail', function () {
@@ -109,19 +121,25 @@ test('awaiting payment detail switches between QRIS and bank transfer tabs and o
         ->get(route('riwayat.show', $reservation))
         ->assertOk()
         ->assertSee('data-banner="warning"', false)
-        ->assertSee('Bayar DP sebelum')
+        ->assertSee('Menunggu pembayaran DP')
+        ->assertSee('Bayar DP Rp 20.000 sebelum')
+        ->assertSee('Lewat batas, reservasi otomatis dibatalkan dan slot/kandang dilepas untuk pelanggan lain.')
+        ->assertSee('Kesulitan bayar atau mau ubah tanggal? Chat Hugo sebelum batas bayar.')
+        ->assertSee('name="payment_proof"', false)
         ->assertSee('Kirim bukti')
         ->assertSee('data-payment-tab="qris"', false)
         ->assertSee('action="'.route('riwayat.bukti-dp', $reservation).'"', false)
         ->assertSee('name="metode_bayar" value="qris"', false)
-        ->assertSeeInOrder(['Perjalanan status', 'Reservasi dibuat', 'Bukti DP dikirim', 'Pembayaran', 'Total', 'Rp 75.000', 'DP', 'Rp 20.000', 'Sisa bayar di toko', 'Rp 55.000', 'Butuh bantuan?'])
+        ->assertSeeInOrder(['Perjalanan status', 'Reservasi dibuat', 'Menunggu pembayaran DP', 'Batas ', 'Menunggu verifikasi admin', 'Disetujui · slot terkunci', 'Selesai', 'Pembayaran', 'Total', 'Rp 75.000', 'DP', 'Rp 20.000 · belum', 'Sisa bayar di toko', 'Rp 55.000', 'Butuh bantuan?'])
         ->assertSee('https://wa.me/', false)
         ->assertDontSee('<script', false);
 
     $this->actingAs($this->customer)
         ->get(route('riwayat.show', [$reservation, 'tab' => 'transfer']))
         ->assertSee('data-payment-tab="transfer"', false)
-        ->assertSee('BCA · 1234 5678 90 · a.n. Hugo')
+        ->assertSee('BCA · 1234 5678 90')
+        ->assertSee('a.n. Hugo')
+        ->assertSee("navigator.clipboard.writeText('1234567890')", false)
         ->assertSee('name="metode_bayar" value="transfer"', false);
 });
 
@@ -133,10 +151,12 @@ test('a rejected proof shows the admin reason in a red banner with a re-upload f
         ->assertOk()
         ->assertSee('data-banner="danger"', false)
         ->assertSee('Bukti bayar ditolak, silakan upload ulang')
-        ->assertSee('Alasan: Nominal transfer tidak sesuai. Transfer Rp 15.000, kurang Rp 5.000 dari DP.')
+        ->assertSee('Alasan dari admin: &quot;Nominal transfer tidak sesuai. Transfer Rp 15.000, kurang Rp 5.000 dari DP.&quot;', false)
+        ->assertSee('Reservasi belum batal. Upload bukti baru sebelum')
         ->assertSee('Upload ulang bukti')
         ->assertSee('data-rejected-proof', false)
         ->assertSeeInOrder(['ditolak.jpg', 'Ditolak', 'Kirim bukti baru'])
+        ->assertSeeInOrder(['Perjalanan status', 'Reservasi dibuat', 'DP dibayar', 'Bukti ditolak admin', 'Nominal transfer tidak sesuai', 'Upload ulang bukti', 'Disetujui · slot terkunci', 'DP', 'Rp 20.000 · ditolak'])
         ->assertDontSee('data-payment-tab', false)
         ->assertSee('data-step-state="failed"', false);
 });
@@ -150,11 +170,14 @@ test('awaiting verification shows the proof as being checked and lets the custom
         ->assertSee('data-banner="info"', false)
         ->assertSee('Bukti bayar sedang dicek admin')
         ->assertSee('Sedang dicek')
-        ->assertSee('href="'.route('riwayat.show', [$reservation, 'ganti' => 1]).'"', false)
+        ->assertSee('Biasanya dicek dalam ± 1 jam.')
+        ->assertSee('Sudah lebih dari 1 jam belum ada kabar? Hubungi Hugo.')
+        ->assertSeeInOrder(['Perjalanan status', 'DP dibayar', 'Menunggu verifikasi admin', 'Sedang dicek', 'Disetujui · slot terkunci'])
+        ->assertSee('href="'.route('riwayat.show', [$reservation, 'ganti_bukti' => 1]).'"', false)
         ->assertDontSee('data-form="bukti-dp"', false);
 
     $this->actingAs($this->customer)
-        ->get(route('riwayat.show', [$reservation, 'ganti' => 1]))
+        ->get(route('riwayat.show', [$reservation, 'ganti_bukti' => 1]))
         ->assertSee('data-form="bukti-dp"', false)
         ->assertSee('Ganti bukti');
 });
@@ -168,13 +191,14 @@ test('approved, cancelled, and expired reservations show their banners and next 
         ->get(route('riwayat.show', $approved))
         ->assertSee('data-banner="success"', false)
         ->assertSee('Reservasi disetujui, slot sudah terkunci')
-        ->assertSee('Sisa pembayaran Rp 55.000 dibayar di toko')
+        ->assertSee('Sebaiknya 10 menit lebih awal.')
+        ->assertSee('Sisa pembayaran Rp 55.000 dibayar di toko setelah layanan.')
         ->assertSee('Skrining awal');
 
     $this->actingAs($this->customer)
         ->get(route('riwayat.show', $cancelled))
         ->assertSee('data-banner="danger"', false)
-        ->assertSeeInOrder(['Reservasi dibatalkan oleh admin', 'Alasan: Groomer berhalangan di jadwal ini.', 'Detail reservasi', 'Skrining awal', 'Buat reservasi baru']);
+        ->assertSeeInOrder(['Reservasi dibatalkan oleh admin', 'Alasan dari admin: "Groomer berhalangan di jadwal ini.', 'Detail reservasi', 'Skrining awal', 'Buat reservasi baru', 'Dibatalkan admin', 'Status DP', 'Tidak diproses / Hubungi admin']);
 
     $this->actingAs($this->customer)
         ->get(route('riwayat.show', $expired))
@@ -220,7 +244,7 @@ test('uploading a DP proof stores the file, records the method, and moves the re
 
     $this->actingAs($this->customer)
         ->post(route('riwayat.bukti-dp', $reservation), [
-            'bukti_bayar' => UploadedFile::fake()->image('bukti.jpg'),
+            'payment_proof' => UploadedFile::fake()->image('bukti.jpg'),
             'nama_pengirim' => 'Rina',
             'bank_pengirim' => 'BCA',
             'metode_bayar' => 'transfer',
@@ -248,7 +272,7 @@ test('a rejected proof can be re-uploaded and the proof can be replaced while aw
     $previousPath = $reservation->bukti_path;
 
     $this->actingAs($this->customer)
-        ->post(route('riwayat.bukti-dp', $reservation), ['bukti_bayar' => UploadedFile::fake()->image('baru.png')])
+        ->post(route('riwayat.bukti-dp', $reservation), ['payment_proof' => UploadedFile::fake()->image('baru.png')])
         ->assertRedirect(route('riwayat.show', $reservation));
 
     $reservation->refresh();
@@ -267,20 +291,20 @@ test('the DP proof must be a JPG or PNG image', function (array $payload, string
         ->from($detailUrl)
         ->post(route('riwayat.bukti-dp', $reservation), $payload)
         ->assertRedirect($detailUrl)
-        ->assertSessionHasErrors(['bukti_bayar' => $message]);
+        ->assertSessionHasErrors(['payment_proof' => $message]);
 
     expect($reservation->refresh()->status)->toBe(Reservation::MENUNGGU_PEMBAYARAN);
 })->with([
     'missing file' => [[], 'Unggah foto bukti transfer DP.'],
-    'pdf file' => [fn () => ['bukti_bayar' => UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')], 'Bukti bayar harus berupa gambar.'],
-    'file over 2 MB' => [fn () => ['bukti_bayar' => UploadedFile::fake()->image('bukti.jpg')->size(2049)], 'Ukuran bukti bayar maksimal 2 MB.'],
+    'pdf file' => [fn () => ['payment_proof' => UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')], 'Bukti bayar harus berupa gambar.'],
+    'file over 2 MB' => [fn () => ['payment_proof' => UploadedFile::fake()->image('bukti.jpg')->size(2049)], 'Ukuran bukti bayar maksimal 2 MB.'],
 ]);
 
 test('customers cannot upload a proof for another customer reservation', function () {
     $reservation = Reservation::factory()->for(User::factory()->create(['role' => 'user']))->menungguPembayaran()->create();
 
     $this->actingAs($this->customer)
-        ->post(route('riwayat.bukti-dp', $reservation), ['bukti_bayar' => UploadedFile::fake()->image('bukti.jpg')])
+        ->post(route('riwayat.bukti-dp', $reservation), ['payment_proof' => UploadedFile::fake()->image('bukti.jpg')])
         ->assertNotFound();
 
     expect($reservation->refresh()->status)->toBe(Reservation::MENUNGGU_PEMBAYARAN);
@@ -295,10 +319,41 @@ test('a proof is refused once the reservation is approved or the payment deadlin
     $statusAfter = $situation === 'expired' ? Reservation::DIBATALKAN : $reservation->status;
 
     $this->actingAs($this->customer)
-        ->post(route('riwayat.bukti-dp', $reservation), ['bukti_bayar' => UploadedFile::fake()->image('bukti.jpg')])
+        ->post(route('riwayat.bukti-dp', $reservation), ['payment_proof' => UploadedFile::fake()->image('bukti.jpg')])
         ->assertRedirect(route('riwayat.show', $reservation))
         ->assertSessionHas('error');
 
     expect($reservation->refresh()->status)->toBe($statusAfter)
         ->and($reservation->bukti_path)->toBeNull();
 })->with(['approved', 'expired']);
+
+// --- Seeder demo ----------------------------------------------------------------
+
+test('the demo customer Ayos gets exactly one reservation per riwayat condition', function () {
+    Storage::fake('public');
+    $this->seed();
+
+    $demo = User::query()->where('email', 'ayos@hugopetshop.id')->firstOrFail();
+    $reservations = Reservation::query()->whereBelongsTo($demo)->with('healthReport')->get();
+    $waiting = $reservations->where('status', Reservation::MENUNGGU_PEMBAYARAN);
+    $verifying = $reservations->firstWhere('status', Reservation::MENUNGGU_VERIFIKASI);
+
+    expect($reservations)->toHaveCount(6)
+        ->and($reservations->pluck('status')->countBy()->sortKeys()->all())->toBe([
+            Reservation::DIBATALKAN => 1,
+            Reservation::DISETUJUI => 1,
+            Reservation::MENUNGGU_PEMBAYARAN => 2,
+            Reservation::MENUNGGU_VERIFIKASI => 1,
+            Reservation::SELESAI => 1,
+        ])
+        ->and($waiting->whereNull('ditolak_at')->sole()->batas_bayar_at->isFuture())->toBeTrue()
+        ->and($waiting->whereNotNull('ditolak_at')->sole()->alasan_tolak_bukti)->not->toBeEmpty()
+        ->and($reservations->firstWhere('status', Reservation::DIBATALKAN)->alasan_batal)->not->toBeEmpty()
+        ->and($reservations->firstWhere('status', Reservation::SELESAI)->healthReport)->not->toBeNull()
+        ->and($verifying->bukti_path)->toStartWith('storage/bukti-dp/');
+
+    Storage::disk('public')->assertExists(str($verifying->bukti_path)->after('storage/')->toString());
+    expect($reservations->toJson())->not->toMatch('/lorem|ipsum/i');
+
+    $reservations->each(fn (Reservation $reservation) => $this->actingAs($demo)->get(route('riwayat.show', $reservation))->assertOk());
+});

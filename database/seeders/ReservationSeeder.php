@@ -28,12 +28,12 @@ class ReservationSeeder extends Seeder
             // Menunggu Pembayaran (baru)
             ['GRM-DEMO-0001', 'ucup@hugopetshop.id', 'Milo', $grooming, [
                 'tanggal' => today()->addDay(), 'jam' => '10:00',
-                'status' => Reservation::MENUNGGU_PEMBAYARAN, 'batas_bayar_at' => now()->addHour(),
+                'status' => Reservation::MENUNGGU_PEMBAYARAN, 'batas_bayar_at' => now()->addHours(12),
             ]],
             // Menunggu Pembayaran (bukti ditolak admin)
             ['GRM-DEMO-0002', 'ayos@hugopetshop.id', 'Mochi', $grooming, [
                 'tanggal' => today()->addDays(2), 'jam' => '13:00',
-                'status' => Reservation::MENUNGGU_PEMBAYARAN, 'batas_bayar_at' => now()->addMinutes(45),
+                'status' => Reservation::MENUNGGU_PEMBAYARAN, 'batas_bayar_at' => now()->addHours(12),
                 'metode_bayar' => 'transfer_bank',
                 'bukti_path' => 'images/landing/gallery-toko-1.png', 'bukti_uploaded_at' => now()->subHour(),
                 'nama_pengirim' => 'Ayos', 'bank_pengirim' => 'BCA',
@@ -130,7 +130,7 @@ class ReservationSeeder extends Seeder
      * @param  array<string, mixed>  $attributes
      * @return array<string, mixed>
      */
-    private function baseAttributes(User $owner, Pet $pet, Service $service, array $attributes): array
+    public function baseAttributes(User $owner, Pet $pet, Service $service, array $attributes): array
     {
         $isPetHotel = $service->category === 'pet-hotel';
         $species = strtolower((string) $pet->species) === 'kucing' ? 'kucing' : 'anjing';

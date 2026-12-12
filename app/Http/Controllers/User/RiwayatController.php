@@ -45,7 +45,7 @@ class RiwayatController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
-        $filterCounts = collect(self::FILTERS)->map(fn (array $filter) => $filter['statuses'] === []
+        $counts = collect(self::FILTERS)->map(fn (array $filter) => $filter['statuses'] === []
             ? (int) $countsPerStatus->sum()
             : (int) $countsPerStatus->only($filter['statuses'])->sum());
 
@@ -61,7 +61,7 @@ class RiwayatController extends Controller
         return view('user.riwayat.index', [
             'status' => $status,
             'filters' => self::FILTERS,
-            'filterCounts' => $filterCounts,
+            'counts' => $counts,
             'reservations' => $reservations,
         ]);
     }
@@ -86,7 +86,7 @@ class RiwayatController extends Controller
             'paymentTab' => $paymentTab,
             'paymentTabs' => self::PAYMENT_TABS,
             'canUploadProof' => $this->canUploadProof($reservation),
-            'isReplacingProof' => $reservation->status === Reservation::MENUNGGU_VERIFIKASI && $request->boolean('ganti'),
+            'isReplacingProof' => $reservation->status === Reservation::MENUNGGU_VERIFIKASI && $request->boolean('ganti_bukti'),
             'timeline' => $this->timeline($reservation),
         ]);
     }
@@ -106,21 +106,21 @@ class RiwayatController extends Controller
         }
 
         $validated = $request->validate([
-            'bukti_bayar' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'payment_proof' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'nama_pengirim' => ['nullable', 'string', 'max:100'],
             'bank_pengirim' => ['nullable', 'string', 'max:50'],
             'metode_bayar' => ['nullable', 'in:qris,transfer'],
         ], [
-            'bukti_bayar.required' => 'Unggah foto bukti transfer DP.',
-            'bukti_bayar.image' => 'Bukti bayar harus berupa gambar.',
-            'bukti_bayar.mimes' => 'Bukti bayar harus JPG atau PNG.',
-            'bukti_bayar.max' => 'Ukuran bukti bayar maksimal 2 MB.',
+            'payment_proof.required' => 'Unggah foto bukti transfer DP.',
+            'payment_proof.image' => 'Bukti bayar harus berupa gambar.',
+            'payment_proof.mimes' => 'Bukti bayar harus JPG atau PNG.',
+            'payment_proof.max' => 'Ukuran bukti bayar maksimal 2 MB.',
         ]);
 
         $isReplacement = $reservation->status === Reservation::MENUNGGU_VERIFIKASI;
 
         $reservation->update([
-            'bukti_path' => 'storage/'.$request->file('bukti_bayar')->store('bukti-dp', 'public'),
+            'bukti_path' => 'storage/'.$request->file('payment_proof')->store('bukti-dp', 'public'),
             'bukti_uploaded_at' => now(),
             'nama_pengirim' => $validated['nama_pengirim'] ?? null,
             'bank_pengirim' => $validated['bank_pengirim'] ?? null,
@@ -166,75 +166,73 @@ class RiwayatController extends Controller
     }
 
     /**
-     * Langkah "Perjalanan status" berurutan. State: done, current, upcoming, failed.
+     * Langkah "Perjalanan status" sesuai Figma. State: done (hitam), current (amber),
+     * failed (merah), upcoming (lingkaran kosong).
      *
      * @return list<array{label: string, keterangan: ?string, state: string}>
      */
     private function timeline(Reservation $reservation): array
     {
-        $format = fn ($time) => $time?->locale('id')->translatedFormat('j M Y, H.i');
-        $status = $reservation->status;
-        $isCancelled = $status === Reservation::DIBATALKAN;
-        $needsDeposit = (int) $reservation->nominal_dp > 0;
-        $isRejected = $reservation->ditolak_at !== null && $status === Reservation::MENUNGGU_PEMBAYARAN;
+        $format = fn ($time) => $time?->locale('id')->translatedFormat('j M, H.i');
+        $step = fn (string $label, string $state, ?string $keterangan = null) => ['label' => $label, 'keterangan' => $keterangan, 'state' => $state];
+        $deadline = $reservation->batas_bayar_at;
+        $deadlineNote = $deadline ? 'Batas '.$format($deadline) : null;
+        $method = match ($reservation->metode_bayar) {
+            'qris' => 'QRIS',
+            'transfer_bank' => 'Transfer bank',
+            'tunai' => 'Tunai',
+            default => null,
+        };
+        $paidAt = $reservation->bukti_uploaded_at ?? $reservation->dp_dibayar_at;
+        $depositPaid = $step('DP dibayar', 'done', collect([$method, $format($paidAt)])->filter()->implode(' · ') ?: null);
+        $created = $step('Reservasi dibuat', 'done', $format($reservation->created_at));
+        $reportNote = $reservation->healthReport !== null ? 'Health Report dikirim' : null;
 
-        $steps = [['label' => 'Reservasi dibuat', 'keterangan' => $format($reservation->created_at), 'state' => 'done']];
-
-        if ($needsDeposit) {
-            if ($isRejected) {
-                $steps[] = ['label' => 'Bukti DP ditolak', 'keterangan' => $format($reservation->ditolak_at), 'state' => 'failed'];
-            }
-
-            $steps[] = [
-                'label' => $isRejected ? 'Upload ulang bukti DP' : 'Bukti DP dikirim',
-                'keterangan' => $isRejected ? null : $format($reservation->bukti_uploaded_at),
-                'state' => match (true) {
-                    ! $isRejected && ($reservation->bukti_uploaded_at !== null || in_array($status, [Reservation::MENUNGGU_VERIFIKASI, Reservation::DISETUJUI, Reservation::SELESAI], true)) => 'done',
-                    $status === Reservation::MENUNGGU_PEMBAYARAN => 'current',
-                    default => 'upcoming',
-                },
-            ];
-        }
-
-        $steps[] = [
-            'label' => $needsDeposit ? 'Diverifikasi admin · slot terkunci' : 'Slot terkunci',
-            'keterangan' => $format($reservation->disetujui_at),
-            'state' => match (true) {
-                $reservation->disetujui_at !== null || in_array($status, [Reservation::DISETUJUI, Reservation::SELESAI], true) => 'done',
-                $status === Reservation::MENUNGGU_VERIFIKASI => 'current',
-                default => 'upcoming',
-            },
-        ];
-
-        $steps[] = [
-            'label' => 'Layanan selesai',
-            'keterangan' => $format($reservation->selesai_at),
-            'state' => match ($status) {
-                Reservation::SELESAI => 'done',
-                Reservation::DISETUJUI => 'current',
-                default => 'upcoming',
-            },
-        ];
-
-        $steps[] = [
-            'label' => 'Health Report terbit',
-            'keterangan' => $format($reservation->healthReport?->created_at),
-            'state' => match (true) {
-                $reservation->healthReport !== null => 'done',
-                $status === Reservation::SELESAI => 'current',
-                default => 'upcoming',
-            },
-        ];
-
-        if ($isCancelled) {
-            $steps = array_values(array_filter($steps, fn (array $step) => $step['state'] === 'done' || $step['state'] === 'failed'));
-            $steps[] = [
-                'label' => 'Dibatalkan'.($reservation->dibatalkan_oleh ? ' oleh '.$reservation->dibatalkan_oleh : ''),
-                'keterangan' => $format($reservation->dibatalkan_at),
-                'state' => 'failed',
-            ];
-        }
-
-        return $steps;
+        return match ($reservation->status) {
+            Reservation::MENUNGGU_PEMBAYARAN => $reservation->ditolak_at !== null
+                ? [
+                    $created,
+                    $depositPaid,
+                    $step('Bukti ditolak admin', 'failed', collect([$format($reservation->ditolak_at), $reservation->alasan_tolak_bukti])->filter()->implode(' · ')),
+                    $step('Upload ulang bukti', $deadline?->isPast() ? 'failed' : 'current', $deadlineNote),
+                    $step('Disetujui · slot terkunci', 'upcoming'),
+                ]
+                : [
+                    $created,
+                    $step('Menunggu pembayaran DP', $deadline?->isPast() ? 'failed' : 'current', $deadlineNote),
+                    $step('Menunggu verifikasi admin', 'upcoming'),
+                    $step('Disetujui · slot terkunci', 'upcoming'),
+                    $step('Selesai', 'upcoming'),
+                ],
+            Reservation::MENUNGGU_VERIFIKASI => [
+                $created,
+                $depositPaid,
+                $step('Menunggu verifikasi admin', 'current', 'Sedang dicek'),
+                $step('Disetujui · slot terkunci', 'upcoming'),
+                $step('Selesai', 'upcoming'),
+            ],
+            Reservation::DISETUJUI => [
+                $created,
+                $depositPaid,
+                $step('Disetujui admin', 'current', $format($reservation->disetujui_at)),
+                $step('Selesai', 'upcoming', 'Health Report dikirim'),
+            ],
+            Reservation::SELESAI => [
+                $created,
+                $depositPaid,
+                $step('Disetujui admin', 'done', $format($reservation->disetujui_at)),
+                $step('Selesai', $reportNote ? 'done' : 'current', $reportNote ?? 'Health Report disiapkan'),
+            ],
+            Reservation::DIBATALKAN => array_values(array_filter([
+                $created,
+                $paidAt !== null ? $depositPaid : null,
+                $step(
+                    'Dibatalkan '.($reservation->dibatalkan_oleh ?: 'admin'),
+                    'failed',
+                    collect([$format($reservation->dibatalkan_at), $reservation->alasan_batal])->filter()->implode(' · ') ?: null,
+                ),
+            ])),
+            default => [$created],
+        };
     }
 }

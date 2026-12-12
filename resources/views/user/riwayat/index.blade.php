@@ -1,9 +1,10 @@
 @use('App\Models\Reservation')
 @php
-    $tabClass = 'inline-flex shrink-0 items-center gap-2 rounded-pill border px-4 py-2 text-ui-label font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow-700';
+    $pillClass = 'inline-flex shrink-0 items-center rounded-pill px-4 py-2 text-ui-label font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow-700';
+    $clock = fn (?string $time) => $time ? str_replace(':', '.', substr($time, 0, 5)) : null;
 
     /**
-     * Keterangan di bawah badge status beserta nada warnanya.
+     * Keterangan kecil di bawah badge status. Disetujui sengaja tanpa keterangan.
      *
      * @return array{teks: string, nada: string}|null
      */
@@ -14,24 +15,20 @@
             Reservation::MENUNGGU_PEMBAYARAN => match (true) {
                 $deadline !== null && $deadline->isPast() => ['teks' => 'Batas bayar lewat', 'nada' => 'danger'],
                 $reservation->ditolak_at !== null => ['teks' => 'Bukti ditolak · upload ulang', 'nada' => 'danger'],
-                $deadline !== null => ['teks' => 'Bayar sebelum '.$deadline->locale('id')->translatedFormat($deadline->isToday() ? 'H.i' : 'j M, H.i'), 'nada' => 'warning'],
-                default => ['teks' => 'Segera bayar DP', 'nada' => 'warning'],
+                $deadline !== null => ['teks' => 'Bayar sebelum '.$deadline->locale('id')->translatedFormat($deadline->isToday() ? 'H.i' : 'j M, H.i'), 'nada' => 'muted'],
+                default => ['teks' => 'Segera bayar DP', 'nada' => 'muted'],
             },
-            Reservation::MENUNGGU_VERIFIKASI => ['teks' => 'Bukti sedang dicek admin', 'nada' => 'info'],
-            Reservation::DISETUJUI => ['teks' => 'Slot terkunci', 'nada' => 'success'],
-            Reservation::SELESAI => $reservation->healthReport
-                ? ['teks' => 'Health Report tersedia', 'nada' => 'success']
-                : ['teks' => 'Health Report disiapkan', 'nada' => 'muted'],
+            Reservation::MENUNGGU_VERIFIKASI => ['teks' => 'Bukti sedang dicek admin', 'nada' => 'muted'],
+            Reservation::SELESAI => ['teks' => $reservation->healthReport ? 'Health Report tersedia' : 'Health Report disiapkan', 'nada' => 'muted'],
             Reservation::DIBATALKAN => ['teks' => 'Dibatalkan'.($reservation->dibatalkan_oleh ? ' oleh '.$reservation->dibatalkan_oleh : ''), 'nada' => 'danger'],
             default => null,
         };
     };
-    $noteToneClass = [
-        'danger' => 'text-status-cancelled-fg',
-        'warning' => 'text-status-waiting-fg',
-        'info' => 'text-status-verifying-fg',
-        'success' => 'text-status-approved-fg',
-        'muted' => 'text-text-tertiary',
+    $hotelCategory = [
+        'kucing' => 'Kucing',
+        'small' => 'Anjing kecil',
+        'medium' => 'Anjing sedang',
+        'large' => 'Anjing besar',
     ];
 @endphp
 <!DOCTYPE html>
@@ -62,12 +59,9 @@
                 <span>{{ now()->locale('id')->translatedFormat('l, j F Y') }}</span>
             </div>
 
-            <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 class="font-display text-dashboard-page-title font-bold tracking-dashboard-page-title text-text-primary">Riwayat</h1>
-                    <p class="mt-1 text-dashboard-body text-text-secondary">Klik reservasi untuk lihat status, pembayaran &amp; Health Report.</p>
-                </div>
-                <x-button variant="primary" size="sm" :href="route('grooming.create')">Buat reservasi</x-button>
+            <header>
+                <h1 class="font-display text-dashboard-page-title font-bold tracking-dashboard-page-title text-text-primary">Riwayat reservasi</h1>
+                <p class="mt-1 text-dashboard-body text-text-secondary">Klik reservasi untuk lihat status, pembayaran &amp; Health Report.</p>
             </header>
 
             @foreach (['success' => 'bg-status-approved-bg text-status-approved-fg', 'error' => 'bg-status-cancelled-bg text-status-cancelled-fg', 'info' => 'bg-status-verifying-bg text-status-verifying-fg'] as $flashKey => $flashClass)
@@ -84,24 +78,17 @@
                         href="{{ route('riwayat.index', ['status' => $filterKey]) }}"
                         @if ($isActiveFilter) aria-current="page" @endif
                         @class([
-                            $tabClass,
-                            'border-border-strong bg-bg-inverse text-text-inverse' => $isActiveFilter,
-                            'border-border-default bg-bg-surface text-text-secondary hover:bg-bg-subtle hover:text-text-primary' => ! $isActiveFilter,
+                            $pillClass,
+                            'bg-[#1C1917] text-white' => $isActiveFilter,
+                            'bg-white border border-stone-200 text-stone-700 hover:border-stone-400' => ! $isActiveFilter,
                         ])
-                    >
-                        <span>{{ $filter['label'] }}</span>
-                        <span @class([
-                            'rounded-pill px-2 py-0.5 text-ui-caption',
-                            'bg-bg-inverse-raised text-text-inverse' => $isActiveFilter,
-                            'bg-bg-subtle text-text-secondary' => ! $isActiveFilter,
-                        ])>{{ $filterCounts[$filterKey] }}</span>
-                    </a>
+                    >{{ $filter['label'] }} &middot; {{ $counts[$filterKey] }}</a>
                 @endforeach
             </nav>
 
             @if ($reservations->isEmpty())
-                <section class="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-default bg-bg-surface px-6 py-14 text-center">
-                    <span class="inline-flex size-12 items-center justify-center rounded-full bg-bg-muted" aria-hidden="true">
+                <section class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-stone-200 bg-white px-6 py-14 text-center">
+                    <span class="inline-flex size-12 items-center justify-center rounded-xl bg-[#FEF3C7]" aria-hidden="true">
                         <img src="{{ asset('images/design-system/paw-print.svg') }}" alt="" class="size-6">
                     </span>
                     <p class="text-dashboard-body-strong font-semibold text-text-primary">
@@ -110,45 +97,82 @@
                     <p class="max-w-sm text-dashboard-body text-text-secondary">Reservasi grooming dan Pet Hotel yang kamu buat akan muncul di sini.</p>
                 </section>
             @else
-                <ul class="divide-y divide-border-default overflow-hidden rounded-lg border border-border-default bg-bg-surface">
+                <ul class="space-y-3">
                     @foreach ($reservations as $reservation)
                         @php
                             $isHotel = $reservation->jenis_layanan === Reservation::LAYANAN_PET_HOTEL || $reservation->service?->category === 'pet-hotel';
                             $serviceTitle = $isHotel
-                                ? 'Pet Hotel · '.max(1, (int) $reservation->jumlah_hari).' malam'
+                                ? 'Pet Hotel · '.($hotelCategory[$reservation->ukuran] ?? $reservation->service?->name ?? 'Kamar')
                                 : 'Grooming · '.($reservation->service?->name ?? 'Paket grooming');
-                            $scheduleLabel = $isHotel && $reservation->tanggal_checkout
-                                ? $reservation->tanggal->locale('id')->translatedFormat('j M').' – '.$reservation->tanggal_checkout->locale('id')->translatedFormat('j M Y')
-                                : $reservation->tanggal->locale('id')->translatedFormat('D, j M Y').($reservation->jam ? ' · '.str_replace(':', '.', substr((string) $reservation->jam, 0, 5)) : '');
+                            $checkIn = $reservation->tanggal->locale('id');
+                            $checkOut = $reservation->tanggal_checkout?->locale('id');
+                            $dateLabel = match (true) {
+                                $isHotel && $checkOut !== null => $checkIn->translatedFormat($checkIn->isSameMonth($checkOut) ? 'j' : ($checkIn->isSameYear($checkOut) ? 'j M' : 'j M Y')).' – '.$checkOut->translatedFormat('j M Y'),
+                                $isHotel => $checkIn->translatedFormat('j M Y'),
+                                default => $checkIn->translatedFormat('D, j M Y'),
+                            };
+                            $timeLabel = $isHotel
+                                ? ($clock($reservation->jam) ? 'Check-in '.$clock($reservation->jam) : null)
+                                : $clock($reservation->jam);
                             $note = $statusNote($reservation);
+                            $code = $reservation->kode_booking ?? $reservation->id;
                         @endphp
                         <li>
                             <a
                                 href="{{ route('riwayat.show', $reservation) }}"
-                                aria-label="Lihat detail reservasi #{{ $reservation->kode_booking ?? $reservation->id }}"
-                                class="group relative flex flex-col gap-3 py-4 pl-5 pr-12 transition-colors hover:bg-bg-subtle/60 focus-visible:bg-bg-subtle focus-visible:outline-none sm:flex-row sm:items-center sm:gap-5"
+                                aria-label="Lihat detail reservasi #{{ $code }}"
+                                class="block bg-white rounded-2xl border border-stone-200 px-5 py-4 hover:border-stone-400 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow-700"
                             >
-                                <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-yellow-100" aria-hidden="true">
-                                    <img src="{{ asset('images/design-system/'.($isHotel ? 'house.svg' : 'paw-print.svg')) }}" alt="" class="size-5">
+                                <span class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+                                    {{-- Kiri: ikon layanan, judul, kode & anabul --}}
+                                    <span class="flex min-w-0 flex-1 items-center gap-3.5">
+                                        <span class="w-11 h-11 rounded-xl bg-[#FEF3C7] text-[#1C1917] flex items-center justify-center shrink-0" aria-hidden="true">
+                                            @if ($isHotel)
+                                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M3 10.5 12 3l9 7.5" />
+                                                    <path d="M5 9v11a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9" />
+                                                </svg>
+                                            @else
+                                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <circle cx="6" cy="6" r="3" />
+                                                    <circle cx="6" cy="18" r="3" />
+                                                    <path d="M20 4 8.12 15.88" />
+                                                    <path d="M14.47 14.48 20 20" />
+                                                    <path d="M8.12 8.12 12 12" />
+                                                </svg>
+                                            @endif
+                                        </span>
+                                        <span class="flex min-w-0 flex-col">
+                                            <span class="truncate text-dashboard-body-strong font-bold text-text-primary">{{ $serviceTitle }}</span>
+                                            <span class="truncate text-dashboard-label text-stone-500">#{{ $code }} &middot; {{ $reservation->nama_hewan ?? $reservation->pet?->name }}</span>
+                                        </span>
+                                    </span>
+
+                                    {{-- Tengah: tanggal & jam --}}
+                                    <span class="flex flex-col sm:w-44 sm:shrink-0">
+                                        <span class="text-dashboard-body font-bold text-text-primary">{{ $dateLabel }}</span>
+                                        @if ($timeLabel)
+                                            <span class="text-dashboard-label text-stone-500">{{ $timeLabel }}</span>
+                                        @endif
+                                    </span>
+
+                                    {{-- Kanan: badge, keterangan, panah --}}
+                                    <span class="flex items-center gap-4 sm:w-60 sm:shrink-0 sm:justify-end">
+                                        <span class="flex flex-1 flex-col items-start gap-1 sm:items-end">
+                                            <x-badge-status :status="$reservation->labelStatus()" />
+                                            @if ($note)
+                                                <span @class([
+                                                    'text-dashboard-label font-medium',
+                                                    'text-[#991B1B]' => $note['nada'] === 'danger',
+                                                    'text-stone-500' => $note['nada'] === 'muted',
+                                                ])>{{ $note['teks'] }}</span>
+                                            @endif
+                                        </span>
+                                        <svg data-row-chevron class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="m9 18 6-6-6-6" />
+                                        </svg>
+                                    </span>
                                 </span>
-
-                                <span class="flex min-w-0 flex-1 flex-col">
-                                    <span class="truncate text-dashboard-body-strong font-semibold text-text-primary">{{ $serviceTitle }}</span>
-                                    <span class="truncate text-dashboard-label text-text-secondary">#{{ $reservation->kode_booking ?? $reservation->id }} &middot; {{ $reservation->nama_hewan }}</span>
-                                </span>
-
-                                <span class="text-dashboard-body text-text-primary sm:w-48 sm:shrink-0">{{ $scheduleLabel }}</span>
-
-                                <span class="flex flex-col items-start gap-1 sm:w-52 sm:shrink-0 sm:items-end">
-                                    <x-badge-status :status="$reservation->labelStatus()" />
-                                    @if ($note)
-                                        <span class="text-dashboard-label font-medium {{ $noteToneClass[$note['nada']] }}">{{ $note['teks'] }}</span>
-                                    @endif
-                                </span>
-
-                                <svg data-row-chevron class="absolute right-5 top-1/2 size-4 -translate-y-1/2 text-text-tertiary transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="m9 18 6-6-6-6" />
-                                </svg>
                             </a>
                         </li>
                     @endforeach

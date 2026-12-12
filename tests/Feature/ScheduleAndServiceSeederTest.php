@@ -9,6 +9,7 @@ use Database\Seeders\ReservationSeeder;
 use Database\Seeders\ScheduleSettingSeeder;
 use Database\Seeders\ServiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -35,25 +36,28 @@ test('service seeder can be rerun without duplicating packages', function () {
 });
 
 test('reservation seeder provides a sample for every status, a rejected proof, and a filled health report', function () {
+    Storage::fake('public');
     $this->seed(DatabaseSeeder::class);
     $this->seed(ReservationSeeder::class);
 
-    $statuses = Reservation::query()->pluck('status')->unique()->sort()->values()->all();
+    $demoSamples = fn () => Reservation::query()->where('kode_booking', 'like', '%-DEMO-%');
+    $statuses = $demoSamples()->pluck('status')->unique()->sort()->values()->all();
 
     expect($statuses)->toBe(collect(array_keys(Reservation::STATUS_LABEL))->sort()->values()->all())
-        ->and(Reservation::query()->where('kode_booking', 'like', '%-DEMO-%')->count())->toBe(8)
-        ->and(Reservation::query()->where('status', Reservation::MENUNGGU_PEMBAYARAN)->whereNotNull('ditolak_at')->count())->toBe(1)
-        ->and(Reservation::query()->where('jenis_layanan', Reservation::LAYANAN_PET_HOTEL)->count())->toBe(1);
+        ->and($demoSamples()->count())->toBe(8)
+        ->and($demoSamples()->where('status', Reservation::MENUNGGU_PEMBAYARAN)->whereNotNull('ditolak_at')->count())->toBe(1)
+        ->and($demoSamples()->where('jenis_layanan', Reservation::LAYANAN_PET_HOTEL)->count())->toBe(1);
 
-    $report = HealthReport::query()->sole();
+    $report = HealthReport::query()->whereHas('reservation', fn ($query) => $query->where('kode_booking', 'like', '%-DEMO-%'))->sole();
 
     expect($report->reservation->status)->toBe(Reservation::SELESAI)
         ->and($report->user_id)->toBe($report->reservation->user_id)
         ->and($report->photos())->toHaveCount(4)
-        ->and(Reservation::query()->where('status', Reservation::SELESAI)->doesntHave('healthReport')->count())->toBe(1);
+        ->and($demoSamples()->where('status', Reservation::SELESAI)->doesntHave('healthReport')->count())->toBe(1);
 });
 
 test('every seeded reservation detail page renders for its owner', function () {
+    Storage::fake('public');
     $this->seed(DatabaseSeeder::class);
 
     Reservation::query()->with('user')->get()->each(function (Reservation $reservation) {
