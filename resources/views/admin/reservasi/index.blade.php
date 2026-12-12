@@ -244,6 +244,7 @@
                                         $isHotel = $res->jenis_layanan === \App\Models\Reservation::LAYANAN_PET_HOTEL || $res->service?->category === 'pet-hotel';
                                         $detailUrl = route('admin.reservasi.index', array_merge(request()->query(), ['detail' => $res->id]));
                                         $sisaDetik = $res->batas_bayar_at ? (int) ceil(now()->diffInSeconds($res->batas_bayar_at, false)) : 0;
+                                        $sisaMenit = (int) ceil($sisaDetik / 60);
                                     @endphp
                                     <tr
                                         onclick="window.location.href = this.dataset.href"
@@ -289,7 +290,7 @@
 
                                         <td class="whitespace-nowrap px-4 py-4 align-middle">
                                             @if ($res->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN && $sisaDetik > 0)
-                                                <span class="font-semibold tabular-nums text-text-primary" data-sisa-detik="{{ $sisaDetik }}">{{ sprintf('%d:%02d:%02d tersisa', intdiv($sisaDetik, 3600), intdiv($sisaDetik, 60) % 60, $sisaDetik % 60) }}</span>
+                                                <span class="font-semibold tabular-nums text-text-primary" data-sisa-detik="{{ $sisaDetik }}">{{ sprintf('%d:%02d tersisa', intdiv($sisaMenit, 60), $sisaMenit % 60) }}</span>
                                             @elseif ($res->status === \App\Models\Reservation::MENUNGGU_PEMBAYARAN && $res->batas_bayar_at)
                                                 <span class="text-text-tertiary">Waktu habis</span>
                                             @elseif ($res->status === \App\Models\Reservation::DIBATALKAN && $res->dibatalkan_oleh === 'sistem')
@@ -1612,7 +1613,10 @@
                             return;
                         }
 
-                        element.textContent = `${Math.floor(left / 3600)}:${twoDigits(Math.floor(left / 60) % 60)}:${twoDigits(left % 60)} tersisa`;
+                        // Menit dibulatkan ke atas, jadi menit terakhir tampil 0:01, bukan 0:00.
+                        const minutesLeft = Math.ceil(left / 60);
+
+                        element.textContent = `${Math.floor(minutesLeft / 60)}:${twoDigits(minutesLeft % 60)} tersisa`;
                     });
 
                     // Muat ulang supaya status terbarunya tampil, kecuali admin sedang mengisi sesuatu.

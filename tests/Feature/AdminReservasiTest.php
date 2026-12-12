@@ -536,8 +536,9 @@ test('the payment deadline column shows the remaining time only while the deposi
         ? $response->assertSee('data-sisa-detik="'.$secondsLeft.'"', false)
         : $response->assertDontSee('data-sisa-detik="', false);
 })->with([
-    'over an hour' => [3725, '1:02:05 tersisa', true],
-    'last seconds' => [9, '0:00:09 tersisa', true],
+    'over an hour' => [3725, '1:03 tersisa', true],
+    'exact minutes' => [2520, '0:42 tersisa', true],
+    'last seconds' => [9, '0:01 tersisa', true],
     'overdue' => [-60, 'Waktu habis', false],
 ]);
 
