@@ -54,14 +54,16 @@
                 <dt class="text-dashboard-label text-text-tertiary">Berat saat datang</dt>
                 <dd class="text-dashboard-body-strong font-semibold text-text-primary">{{ $report->labelBerat() ?? '—' }}</dd>
             </div>
-            <div class="rounded-md border border-border-default px-4 py-3">
-                <dt class="text-dashboard-label text-text-tertiary">Kondisi umum</dt>
-                <dd @class([
-                    'text-dashboard-body-strong font-semibold',
-                    'text-status-approved-fg' => $cardIsHealthy,
-                    'text-status-waiting-fg' => ! $cardIsHealthy,
-                ])>{{ $report->labelKondisiUmum() }}</dd>
-            </div>
+            @if ($report->kondisi_umum)
+                <div class="rounded-md border border-border-default px-4 py-3">
+                    <dt class="text-dashboard-label text-text-tertiary">Kondisi umum</dt>
+                    <dd @class([
+                        'text-dashboard-body-strong font-semibold',
+                        'text-status-approved-fg' => $cardIsHealthy,
+                        'text-status-waiting-fg' => ! $cardIsHealthy,
+                    ])>{{ $report->labelKondisiUmum() }}</dd>
+                </div>
+            @endif
             <div class="rounded-md border border-border-default px-4 py-3">
                 <dt class="text-dashboard-label text-text-tertiary">Dikirim</dt>
                 <dd class="text-dashboard-body-strong font-semibold text-text-primary">{{ $report->created_at->locale('id')->translatedFormat('j M Y, H.i') }}</dd>
@@ -86,15 +88,13 @@
             </ul>
         </section>
 
-        {{-- Temuan --}}
-        <section aria-label="Temuan" class="flex flex-col gap-2">
-            <h3 class="{{ $cardEyebrowClass }}">Temuan</h3>
-            @if (filled($report->temuan))
+        {{-- Temuan: hanya tampil bila dicatat --}}
+        @if (filled($report->temuan))
+            <section aria-label="Temuan" class="flex flex-col gap-2">
+                <h3 class="{{ $cardEyebrowClass }}">Temuan</h3>
                 <p class="whitespace-pre-line rounded-md bg-status-waiting-bg px-4 py-3 text-dashboard-body text-status-waiting-fg">{{ $report->temuan }}</p>
-            @else
-                <p class="rounded-md bg-bg-subtle px-4 py-3 text-dashboard-body text-text-secondary">Tidak ada temuan. Kulit, bulu, telinga, dan kuku dalam kondisi baik.</p>
-            @endif
-        </section>
+            </section>
+        @endif
 
         {{-- Foto --}}
         @if ($cardPhotos !== [])
