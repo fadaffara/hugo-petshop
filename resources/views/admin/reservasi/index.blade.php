@@ -614,16 +614,20 @@
                             <x-button variant="primary" size="md" :href="$actionUrl('bayar')" class="flex-1">Tandai sudah bayar</x-button>
                         @elseif ($detail->status === \App\Models\Reservation::DISETUJUI)
                             <x-button variant="ghost" size="md" :href="$actionUrl('batal')">Batalkan</x-button>
-                            <form method="POST" action="{{ route('admin.reservasi.selesai', $detail) }}">
-                                @csrf
-                                @method('PATCH')
-                                <x-button variant="primary" size="md" type="submit">
-                                    Tandai selesai &amp; isi report
-                                    <x-slot:icon>
-                                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                                    </x-slot:icon>
-                                </x-button>
-                            </form>
+                            @if ($detail->hasServiceDayArrived())
+                                <form method="POST" action="{{ route('admin.reservasi.selesai', $detail) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <x-button variant="primary" size="md" type="submit">
+                                        Tandai selesai &amp; isi report
+                                        <x-slot:icon>
+                                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                        </x-slot:icon>
+                                    </x-button>
+                                </form>
+                            @else
+                                <span role="button" aria-disabled="true" title="Layanan belum dimulai" class="{{ $pendingButtonClass }} bg-action-primary text-action-on-primary">Bisa ditandai selesai mulai {{ $detail->tanggal->locale('id')->translatedFormat('j M') }}</span>
+                            @endif
                         @elseif ($detail->status === \App\Models\Reservation::SELESAI)
                             @php
                                 $healthReport = $detail->healthReport;

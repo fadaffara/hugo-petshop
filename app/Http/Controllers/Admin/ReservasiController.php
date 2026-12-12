@@ -448,10 +448,17 @@ class ReservasiController extends Controller
 
     /**
      * Tandai layanan reservasi yang disetujui sudah selesai, lalu buka form Health Report-nya.
+     * Baru bisa mulai hari layanannya (Pet Hotel: mulai tanggal check-in, karena bisa dijemput lebih awal).
      */
     public function selesai(Reservation $reservation): RedirectResponse
     {
         $this->ensureStatus($reservation, [Reservation::DISETUJUI]);
+
+        if (! $reservation->hasServiceDayArrived()) {
+            throw ValidationException::withMessages([
+                'status' => "Reservasi {$this->nomorTampil($reservation)} baru bisa ditandai selesai mulai ".$reservation->tanggal->locale('id')->translatedFormat('j F Y').'.',
+            ]);
+        }
 
         $reservation->update([
             'status' => Reservation::SELESAI,

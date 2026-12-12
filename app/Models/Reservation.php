@@ -257,6 +257,14 @@ class Reservation extends Model
         return $this->jenis_layanan === self::LAYANAN_PET_HOTEL || $this->service?->category === 'pet-hotel';
     }
 
+    /**
+     * Hari layanan sudah tiba: tanggal grooming, atau tanggal check-in untuk Pet Hotel.
+     */
+    public function hasServiceDayArrived(): bool
+    {
+        return $this->tanggal->lte(today());
+    }
+
     public function labelStatus(): string
     {
         return self::STATUS_LABEL[$this->status] ?? ucfirst((string) $this->status);

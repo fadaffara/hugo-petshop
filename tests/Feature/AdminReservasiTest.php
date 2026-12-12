@@ -332,7 +332,7 @@ test('rekap download buttons submit the panel to the export route', function () 
 test('reservation detail shows health report actions for approved and finished reservations', function (string $status, array $expectedButtons) {
     $reservation = storedReservation(
         Service::create(['name' => 'Paket Kucing', 'category' => 'grooming', 'price' => 80000]),
-        '2026-12-15',
+        '2026-12-14',
         $status,
     );
 
@@ -633,7 +633,7 @@ test('drawer shows the actions that fit each status and opens their modals', fun
 ]);
 
 test('finishing an approved reservation records the time and opens its health report form', function () {
-    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::DISETUJUI);
+    $reservation = storedReservation(groomingPackage(), '2026-12-14', Reservation::DISETUJUI);
 
     $this->actingAs(reservasiAdmin())
         ->followingRedirects()
@@ -646,6 +646,30 @@ test('finishing an approved reservation records the time and opens its health re
 
     expect($reservation->status)->toBe(Reservation::SELESAI)
         ->and($reservation->selesai_at->equalTo(now()))->toBeTrue();
+});
+
+test('a reservation cannot be finished before its service day', function () {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::DISETUJUI);
+
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', ['detail' => $reservation->id]))
+        ->assertSee('Bisa ditandai selesai mulai 15 Des')
+        ->assertDontSee(route('admin.reservasi.selesai', $reservation), false);
+
+    $this->patch(route('admin.reservasi.selesai', $reservation))
+        ->assertSessionHasErrors(['status' => 'Reservasi #0001 baru bisa ditandai selesai mulai 15 Desember 2026.']);
+
+    expect($reservation->refresh()->status)->toBe(Reservation::DISETUJUI);
+});
+
+test('a pet hotel stay can be finished from its check-in day when picked up early', function () {
+    $reservation = storedReservation(manualPetHotelService(), '2026-12-14', Reservation::DISETUJUI, ['tanggal_checkout' => '2026-12-17']);
+
+    $this->actingAs(reservasiAdmin())
+        ->patch(route('admin.reservasi.selesai', $reservation))
+        ->assertSessionHasNoErrors();
+
+    expect($reservation->refresh()->status)->toBe(Reservation::SELESAI);
 });
 
 test('customers cannot run reservation actions', function (string $route, string $status) {
