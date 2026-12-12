@@ -132,7 +132,7 @@
                         </div>
 
                         <div class="mt-5 space-y-2.5">
-                            <a href="#" class="block">
+                            <a href="{{ route('grooming.create', ['pet_id' => $pet->id]) }}" class="block">
                                 <x-button
                                     variant="primary"
                                     class="w-full justify-center"

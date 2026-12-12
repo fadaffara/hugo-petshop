@@ -33,6 +33,7 @@ class DatabaseSeeder extends Seeder
 
         $userRole = defined(User::class.'::ROLE_USER') ? User::ROLE_USER : 'user';
 
+
         foreach ($customers as $data) {
             $customer = User::updateOrCreate(
                 ['email' => $data['email']],

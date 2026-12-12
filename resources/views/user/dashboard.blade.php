@@ -90,17 +90,15 @@
 
                 <section class="mt-6 flex flex-col justify-between gap-4 rounded-2xl border border-action-primary/40 bg-brand-yellow-100 px-5 py-4 sm:flex-row sm:items-center">
                     <div class="flex items-start gap-3.5 sm:items-center">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-action-primary/20 text-text-accent">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9" />
-                                <path d="M12 7v5l3 2" />
-                            </svg>
-                        </span>
+                        <svg class="h-5 w-5 shrink-0 text-[#92400E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="clock">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 2" />
+                        </svg>
                         <div>
-                            <p class="text-dashboard-body-strong font-semibold text-text-primary">
+                            <p class="text-dashboard-body-strong font-semibold text-[#92400E]">
                                 {{ $pendingPayments->count() }} reservasi menunggu pembayaran DP
                             </p>
-                            <p class="mt-0.5 text-dashboard-label text-text-secondary">
+                            <p class="mt-0.5 text-dashboard-label text-[#92400E]">
                                 {{ $pendingCode }} &middot; {{ $pendingService }} &middot; {{ $pendingPetName }} &mdash; bayar sebelum {{ $pendingDeadline }}, lewat batas slot dilepas.
                             </p>
                         </div>

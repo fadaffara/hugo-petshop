@@ -150,12 +150,11 @@
                             <input
                                 id="weight_kg"
                                 name="weight_kg"
-                                type="number"
-                                step="0.1"
-                                min="0.1"
-                                max="200"
+                                type="text"
+                                inputmode="decimal"
+                                pattern="[0-9]+([.,][0-9]+)?"
                                 value="{{ old('weight_kg') }}"
-                                placeholder="Contoh: 4.2"
+                                placeholder="Contoh: 4,2"
                                 required
                                 class="mt-1.5 w-full rounded-xl border border-border-default bg-bg-surface px-4 py-2.5 text-dashboard-body text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none"
                             >

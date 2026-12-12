@@ -28,6 +28,16 @@ class PetController extends Controller
         }
     }
 
+    /**
+     * Terima berat dengan koma maupun titik desimal (mis. "5,6" menjadi "5.6") sebelum divalidasi.
+     */
+    private function normalizeWeightInput(Request $request): void
+    {
+        if (is_string($request->input('weight_kg'))) {
+            $request->merge(['weight_kg' => str_replace(',', '.', trim($request->input('weight_kg')))]);
+        }
+    }
+
     private function preparePayload(Request $request, array $validated, ?Pet $existingPet = null): array
     {
         if (Schema::hasColumn('pets', 'user_id') && $request->user() && ! $existingPet) {
@@ -67,7 +77,7 @@ class PetController extends Controller
             }
 
             $path = $request->file('photo_path')->store('pets', 'public');
-            $validated['photo_path'] = 'storage/' . $path;
+            $validated['photo_path'] = 'storage/'.$path;
         }
 
         return $validated;
@@ -106,6 +116,8 @@ class PetController extends Controller
 
     public function store(Request $request): RedirectResponse|JsonResponse
     {
+        $this->normalizeWeightInput($request);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'species' => ['required', 'string', 'max:50'],
@@ -130,7 +142,7 @@ class PetController extends Controller
 
         return redirect()
             ->route('anabul.index')
-            ->with('success', 'Data anabul ' . $pet->name . ' berhasil ditambahkan.');
+            ->with('success', 'Data anabul '.$pet->name.' berhasil ditambahkan.');
     }
 
     public function show(Request $request, Pet $pet): JsonResponse
@@ -157,6 +169,7 @@ class PetController extends Controller
     public function update(Request $request, Pet $pet): RedirectResponse|JsonResponse
     {
         $this->authorizeOwner($request, $pet);
+        $this->normalizeWeightInput($request);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
@@ -182,7 +195,7 @@ class PetController extends Controller
 
         return redirect()
             ->route('anabul.index')
-            ->with('success', 'Data anabul ' . $pet->name . ' berhasil diperbarui.');
+            ->with('success', 'Data anabul '.$pet->name.' berhasil diperbarui.');
     }
 
     public function destroy(Request $request, Pet $pet): RedirectResponse|JsonResponse
@@ -206,6 +219,6 @@ class PetController extends Controller
 
         return redirect()
             ->route('anabul.index')
-            ->with('success', 'Data anabul ' . $petName . ' berhasil dihapus.');
+            ->with('success', 'Data anabul '.$petName.' berhasil dihapus.');
     }
 }

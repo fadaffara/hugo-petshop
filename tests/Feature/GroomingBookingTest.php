@@ -259,10 +259,10 @@ test('step 1 shows the header, stepper, service cards, and only the signed in us
         ->assertSee('step=1&amp;modal=tambah-anabul', false)
         ->assertSee('Luna')
         ->assertSee('Kucing · Betina')
-        ->assertSee('Persia · 3 kg')
+        ->assertSeeInOrder(['Ras', 'Persia', 'Berat', '3 kg'])
         ->assertDontSee('Bruno')
         ->assertSee('Langkah 1 dari 4')
-        ->assertSee('Lanjut →')
+        ->assertSee('Lanjut')
         ->assertSeeInOrder(['Ringkasan', 'Layanan', 'Anabul', 'Paket', 'Jadwal', 'Total', 'DP dibayar sekarang', 'Sisa bayar di toko'])
         ->assertDontSee('<script', false)
         ->assertDontSee('onclick', false)
@@ -310,13 +310,41 @@ test('continuing from step 1 without a pet stays on step 1 with an error', funct
 });
 
 test('another customer pet cannot be carried into the wizard', function () {
-    [$customer] = groomingBookingFixture();
+    [$customer, $pet] = groomingBookingFixture();
+    $customer->pets()->create(['name' => 'Mochi', 'species' => 'Kucing', 'gender' => 'Betina', 'breed' => 'Anggora', 'weight_kg' => 4, 'hotel_size' => 'Kucing']);
+    $strangerPet = User::factory()->create(['role' => 'user'])->pets()->create(['name' => 'Bruno', 'species' => 'Anjing', 'gender' => 'Jantan', 'breed' => 'Golden', 'weight_kg' => 28, 'hotel_size' => 'Large (> 10 kg)']);
+
+    $html = $this->actingAs($customer)
+        ->get(route('grooming.create', ['step' => 2, 'layanan' => 'grooming', 'pet_id' => $strangerPet->id]))
+        ->assertViewHas('step', 1)
+        ->assertViewHas('wizard', fn (array $wizard) => $wizard['pet_id'] === null)
+        ->assertDontSee('Bruno')
+        ->getContent();
+
+    expect($html)->not->toContain('pet_id='.$strangerPet->id);
+});
+
+test('a stranger pet_id is dropped so the only own pet is selected instead', function () {
+    [$customer, $pet] = groomingBookingFixture();
     $strangerPet = User::factory()->create(['role' => 'user'])->pets()->create(['name' => 'Bruno', 'species' => 'Anjing', 'gender' => 'Jantan', 'breed' => 'Golden', 'weight_kg' => 28, 'hotel_size' => 'Large (> 10 kg)']);
 
     $this->actingAs($customer)
-        ->get(route('grooming.create', ['step' => 2, 'layanan' => 'grooming', 'pet_id' => $strangerPet->id]))
-        ->assertViewHas('step', 1)
+        ->get(route('grooming.create', ['step' => 1, 'pet_id' => $strangerPet->id]))
+        ->assertViewHas('wizard', fn (array $wizard) => $wizard['pet_id'] === $pet->id)
         ->assertDontSee('Bruno');
+});
+
+test('service cards on step 1 link with only the service and the chosen pet', function () {
+    [$customer, $pet, $service] = groomingBookingFixture();
+
+    $html = $this->actingAs($customer)
+        ->get(route('grooming.create', ['step' => 1, 'pet_id' => $pet->id, 'service_id' => $service->id, 'tanggal' => '2026-12-15', 'jam' => '10:00', 'max_step' => 3]))
+        ->assertOk()
+        ->getContent();
+
+    foreach (['grooming', 'pet-hotel'] as $layanan) {
+        expect($html)->toContain('href="'.e(route('grooming.create', ['layanan' => $layanan, 'pet_id' => $pet->id])).'"');
+    }
 });
 
 test('customer can book a grooming slot with booking code, cost, and deposit', function () {
@@ -530,12 +558,15 @@ test('step 2 lists packages for the pet species, seven date cards, and slot butt
         ->assertSee('Selasa, 15 Desember 2026 · Istirahat 12.00–13.00 · Reservasi terakhir 18.00 (Minggu 15.00)')
         ->assertSeeInOrder(['SEN', '14', 'Des', 'SEL', '15', 'Des', 'RAB', '16', 'Tutup'])
         ->assertSeeInOrder(['09.00', '4 sisa', '10.00', '3 sisa', '11.00', 'Penuh'])
-        ->assertSeeInOrder(['← Kembali', 'Langkah 2 dari 4', 'Lanjut →'])
+        ->assertSeeInOrder(['Kembali', 'Langkah 2 dari 4', 'Lanjut'])
+        ->assertDontSee('← Kembali')
+        ->assertDontSee('Lanjut →')
         ->assertDontSee('<script', false)
         ->getContent();
 
     expect(substr_count($html, 'data-date="'))->toBe(7)
-        ->and($html)->toContain('grid grid-cols-7 gap-2')
+        ->and($html)->toContain('<div class="flex flex-wrap gap-2" data-date-options>')
+        ->and($html)->toMatch('/class="flex w-\[72px\] flex-col[^"]*" data-date="2026-12-14"/')
         ->and($html)->toContain('grid grid-cols-3 gap-2 sm:grid-cols-7')
         ->and($html)->toMatch('/class="[^"]*bg-bg-inverse[^"]*" data-date="2026-12-15"\s+aria-current="date"/')
         ->and($html)->toMatch('/<span class="[^"]*" data-date="2026-12-16" aria-disabled="true">/')
@@ -608,7 +639,8 @@ test('step 3 shows screening questions with defaults and the pet note prefilled'
         ->assertSee('name="catatan_pemilik"', false)
         ->assertSee('value="Takut hair dryer"', false)
         ->assertSee('placeholder="Takut hair dryer, lebih tenang kalau dipegang pelan"', false)
-        ->assertSee('clipboard-text.svg', false)
+        ->assertSee('text-text-tertiary transition-colors group-focus-within:text-text-primary', false)
+        ->assertSee('data-icon="clipboard"', false)
         ->assertDontSee('Syarat penitipan')
         ->assertSeeInOrder(['Sel, 15 Des · 10.00', 'Rp 65.000', 'Rp 20.000', 'Rp 45.000'])
         ->assertSee('Langkah 3 dari 4')
@@ -652,18 +684,30 @@ test('step 4 shows qris and bank transfer panels, the deadline banner, upload, a
         ->assertSeeInOrder(['Upload bukti bayar', 'Klik atau seret screenshot bukti bayar', 'JPG / PNG · maks 2 MB'])
         ->assertSee('Bisa juga upload nanti dari Riwayat.')
         ->assertSee('name="bukti_bayar"', false)
-        ->assertSeeInOrder(['← Kembali', 'Bayar nanti', 'Kirim bukti &amp; selesai ✓'], false)
-        ->assertDontSee('<script', false)
+        ->assertSeeInOrder(['Kembali', 'Bayar nanti', 'Kirim bukti &amp; selesai ✓'], false)
+        ->assertDontSee('Langkah 4 dari 4')
+        ->assertDontSee('onclick', false)
+        ->assertDontSee('onchange', false)
         ->getContent();
 
     expect($html)->toMatch('/<input type="radio" name="metode_bayar" id="metode_qris" value="qris" class="peer\/qris sr-only"\s+checked>\s*<input type="radio" name="metode_bayar" id="metode_transfer" value="transfer" class="peer\/transfer sr-only"\s*>\s*<div class="grid/')
         ->and($html)->toMatch('/<label for="metode_qris" class="[^"]*\[#metode\\\\_qris:checked~\*_&amp;\]:border-border-strong/')
         ->and($html)->toMatch('/<label for="metode_transfer" class="[^"]*\[#metode\\\\_transfer:checked~\*_&amp;\]:border-border-strong/')
-        ->and($html)->toMatch('/<div class="hidden rounded-2xl bg-neutral-100\/80 p-5 peer-checked\/qris:block" data-payment-panel="qris">/')
-        ->and($html)->toMatch('/<div class="hidden rounded-2xl bg-neutral-100\/80 p-5 peer-checked\/transfer:block" data-payment-panel="transfer">/')
+        ->and($html)->toMatch('/<div class="hidden rounded-2xl bg-neutral-100 p-6 peer-checked\/qris:block" data-payment-panel="qris">/')
+        ->and($html)->toMatch('/<div class="hidden rounded-2xl bg-neutral-100 p-6 peer-checked\/transfer:block" data-payment-panel="transfer">/')
+        ->and($html)->toMatch('/<label for="metode_qris" [^>]*>\s*<span [^>]*data-radio-dot><\/span>\s*<span class="inline-flex h-10 w-10[^"]*"[^>]*>\s*<svg[^>]*data-icon="qr"/')
+        ->and($html)->toContain('<span class="cursor-text select-all" data-account-number>')
+        ->and($html)->toMatch('/<button type="button"[^>]*data-copy-text="1234567890"[^>]*>Salin<\/button>/')
+        ->and($html)->toContain('data-file-name-for="bukti-bayar"')
+        ->and(substr_count($html, '<script>'))->toBe(1)
+        ->and($html)->toContain('navigator.clipboard.writeText(text)')
+        ->and($html)->toContain("'Tersalin ✓'")
+        ->and($html)->toContain('File dipilih: ${file.name}')
+        ->and($html)->toMatch('/data-payment-deadline>\s*<svg[^>]*data-icon="clock"/')
+        ->and($html)->toContain('<input id="bukti-bayar" type="file" name="bukti_bayar" accept="image/png,image/jpeg" class="hidden">')
         ->and($html)->toContain('data-icon="qr"')
         ->and($html)->toContain('data-icon="bank"')
-        ->and($html)->toContain('border-2 border-dashed border-neutral-300 bg-neutral-100/50 p-6')
+        ->and($html)->toContain('<label for="bukti-bayar" class="block w-full cursor-pointer rounded-2xl border border-dashed')
         ->and($html)->toMatch('/href="[^"]*storage\/settings\/qris.png"[^>]*download/')
         ->and($html)->toContain('<input type="hidden" name="ada_kutu" value="1">')
         ->and($html)->toContain('<input type="hidden" name="catatan_pemilik" value="Kulit sensitif">')
@@ -696,7 +740,9 @@ test('tambah anabul modal renders every field without javascript', function () {
         ->assertSee('max-h-[90vh]', false)
         ->assertSee('<label for="pet_photo" class="', false)
         ->assertSee('<input id="pet_photo" type="file" name="photo" accept="image/*"', false)
-        ->assertDontSee('<script', false);
+        ->assertSee('data-preview-for="pet_photo"', false)
+        ->assertSee('URL.createObjectURL(file)', false)
+        ->assertDontSee('onchange', false);
 
     $this->actingAs($customer)
         ->get(route('grooming.create', ['step' => 2, 'layanan' => 'grooming', 'pet_id' => $pet->id, 'modal' => 'tambah-anabul']))
@@ -738,6 +784,23 @@ test('saving a pet from the modal adds it to Anabul Saya and selects it on step 
         ->getContent();
 
     expect($html)->toMatch('/data-pet-id="'.$pet->id.'"\s+aria-current="true"/');
+});
+
+test('the pet modal accepts a comma as the decimal separator for weight', function () {
+    [$customer] = groomingBookingFixture();
+
+    $this->actingAs($customer)->post(route('grooming.pets.store'), [
+        'name' => 'Bruno',
+        'species' => 'Anjing',
+        'gender' => 'Jantan',
+        'breed' => 'Pomeranian',
+        'age_years' => '3',
+        'weight_kg' => '5,6',
+    ])->assertSessionHasNoErrors();
+
+    expect($customer->pets()->where('name', 'Bruno')->sole())
+        ->weight_kg->toEqual(5.6)
+        ->hotel_size->toBe('Medium (4–10 kg)');
 });
 
 test('pet modal validation errors keep the modal open with the entered values', function () {
@@ -1054,7 +1117,7 @@ test('after a check-in, a later date card links to check-out and the summary sho
         ->assertSeeInOrder(['Ringkasan', 'Layanan', 'Pet Hotel', 'Anabul', 'Yoyo · Shih Tzu', 'Paket', 'Anjing Medium (4–10 kg) · Rp 60.000 / malam', 'Menginap', '15 Des – 17 Des · 2 malam', 'Total', 'Rp 120.000', 'DP dibayar sekarang', 'Rp 25.000', 'Sisa bayar di toko', 'Rp 95.000'])
         ->getContent();
 
-    expect($html)->toMatch('/class="[^"]*border-brand-yellow-300 bg-brand-yellow-100[^"]*" data-stay-date="2026-12-16" data-stay-role="menginap"/')
+    expect($html)->toMatch('/class="[^"]*bg-brand-yellow-100[^"]*" data-stay-date="2026-12-16" data-stay-role="menginap"/')
         ->and($html)->toMatch('/class="[^"]*bg-bg-inverse text-text-inverse[^"]*" data-stay-date="2026-12-15" data-stay-role="checkin"/')
         ->and($html)->toMatch('/class="[^"]*bg-bg-inverse text-text-inverse[^"]*" data-stay-date="2026-12-17" data-stay-role="checkout"[^>]*>\s*<span[^>]*>KAM<\/span>\s*<span[^>]*>17<\/span>\s*<span[^>]*>Out<\/span>/');
 });
@@ -1071,6 +1134,7 @@ test('continuing a pet hotel stay needs both dates and a free cage every night',
 })->with([
     'no dates' => [[], 'Pilih tanggal check-in.'],
     'no check-out' => [['checkin' => '2026-12-15'], 'Pilih tanggal check-out.'],
+    'same-day check-out' => [['checkin' => '2026-12-15', 'checkout' => '2026-12-15'], 'Tanggal check-out harus setelah check-in.'],
     'full night' => [['checkin' => '2026-12-15', 'checkout' => '2026-12-18'], 'Kandang anjing penuh pada malam 16 Des. Pilih tanggal lain.'],
 ]);
 
@@ -1289,8 +1353,7 @@ test('customers can go from step 4 back to step 1 and forward again without losi
         ->and($cardQuery[$pet->id + 1])->toMatchArray(['pet_id' => (string) ($pet->id + 1), 'service_id' => (string) $service->id, 'jam' => '10:00'])
         ->and($cardQuery[$bruno->id])->not->toHaveKey('service_id')
         ->and($cardQuery[$bruno->id])->toMatchArray(['pet_id' => (string) $bruno->id, 'jam' => '10:00'])
-        ->and($cardQuery['layanan-pet-hotel'])->not->toHaveKey('service_id')
-        ->and($cardQuery['layanan-pet-hotel'])->toMatchArray(['layanan' => 'pet-hotel', 'tanggal' => '2026-12-15', 'jam' => '10:00']);
+        ->and($cardQuery['layanan-pet-hotel'])->toBe(['layanan' => 'pet-hotel', 'pet_id' => (string) $pet->id]);
 
     $this->actingAs($customer)
         ->get(route('grooming.create', $links[4]))
@@ -1313,7 +1376,7 @@ test('step 3 sends edited answers along when going back and keeps the furthest s
     expect($html)->toContain('<input type="hidden" name="max_step" value="4">')
         ->and($html)->toContain('<input type="hidden" name="service_id" value="'.$service->id.'">')
         ->and($html)->toMatch('/<button type="submit" name="step" value="4" class="sr-only"/')
-        ->and($html)->toMatch('/type="submit"[^>]*name="step" value="2"\s*>\s*<span[^>]*>← Kembali/');
+        ->and($html)->toMatch('/type="submit"[^>]*name="step" value="2"\s*>\s*<span[^>]*><svg[^>]*>.*?<\/svg><span>Kembali<\/span>/s');
 
     $this->actingAs($customer)
         ->get(route('grooming.create', groomingWizardQuery($pet, $service, ['step' => 2, 'max_step' => 4, 'ada_kutu' => '1', 'catatan_pemilik' => 'Baru'])))

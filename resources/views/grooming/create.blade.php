@@ -21,16 +21,21 @@
     $hintClass = 'text-dashboard-label text-text-secondary';
     $choiceClass = fn (bool $isSelected) => \Illuminate\Support\Arr::toCssClasses([
         'relative flex gap-3 rounded-2xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow-700',
-        'border-border-strong bg-bg-muted ring-1 ring-border-strong' => $isSelected,
+        'border-border-strong bg-neutral-100 ring-1 ring-border-strong' => $isSelected,
         'border-border-default bg-bg-surface hover:border-border-strong' => ! $isSelected,
     ]);
     $radioDotClass = fn (bool $isSelected) => $isSelected
         ? 'size-5 shrink-0 rounded-full border-[6px] border-border-strong bg-bg-surface'
         : 'size-5 shrink-0 rounded-full border-2 border-neutral-300 bg-bg-surface';
     $pillOptionClass = 'inline-flex h-9 cursor-pointer items-center justify-center rounded-pill border border-border-default px-4 text-ui-button-sm font-semibold text-text-secondary transition-colors peer-checked:border-border-strong peer-checked:bg-bg-inverse peer-checked:text-text-inverse peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-yellow-700';
-    $textFieldClass = 'h-11 w-full rounded-md border border-border-default bg-bg-surface px-3 text-dashboard-body text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-action-primary/30';
     $fieldErrorClass = 'text-ui-caption font-medium text-status-cancelled-fg';
-    $closeButtonClass = 'inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border-default bg-bg-surface text-text-primary transition-colors hover:bg-bg-muted';
+    $closeButtonClass = 'inline-flex size-9 shrink-0 items-center justify-center rounded-md text-neutral-700 transition-colors hover:bg-bg-subtle';
+    $iconFieldClass = 'group flex h-11 items-center gap-2.5 rounded-md border border-border-default bg-bg-surface px-3 focus-within:border-border-strong focus-within:ring-2 focus-within:ring-action-primary/30';
+    $iconInputClass = 'min-w-0 flex-1 border-0 bg-transparent p-0 text-dashboard-body text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-0';
+    $arrowLeftIcon = '<svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>';
+    $arrowRightIcon = '<svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>';
+    $pawIcon = '<svg class="size-4 shrink-0 text-text-tertiary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="paw"><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" /></svg>';
+    $clipboardIcon = '<svg class="size-5 shrink-0 text-text-tertiary transition-colors group-focus-within:text-text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="clipboard"><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M9 12h6M9 16h4" /></svg>';
     $petInitial = fn ($pet) => mb_strtoupper(mb_substr((string) $pet->name, 0, 1));
     $speciesLabel = $selectedPet ? ucfirst(strtolower((string) $selectedPet->species)) : null;
     $caretaker = $isPetHotel ? 'penjaga' : 'groomer';
@@ -139,7 +144,7 @@
                                 @if ($isReachable)
                                     <a href="{{ $stepUrl($number) }}" @class($stepBoxClass)>
                                         @if ($isDone)
-                                            <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-action-primary text-action-on-primary" aria-hidden="true">
+                                            <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-yellow-600 text-text-primary" aria-hidden="true">
                                                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7" /></svg>
                                             </span>
                                         @else
@@ -186,12 +191,12 @@
                                     ] as $serviceKey => [$serviceTitle, $serviceHint, $servicePrice])
                                         @php $isSelectedService = $wizard['layanan'] === $serviceKey; @endphp
                                         <a
-                                            href="{{ $stepUrl(1, $isSelectedService ? [] : ['layanan' => $serviceKey, 'service_id' => null]) }}"
+                                            href="{{ route('grooming.create', array_filter(['layanan' => $serviceKey, 'pet_id' => $wizard['pet_id']])) }}"
                                             class="{{ $choiceClass($isSelectedService) }} items-start"
                                             data-choice="layanan-{{ $serviceKey }}"
                                             @if ($isSelectedService) aria-current="true" @endif
                                         >
-                                            <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-yellow-100 text-text-accent" aria-hidden="true">
+                                            <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-yellow-100 text-text-primary" aria-hidden="true">
                                                 @if ($serviceKey === 'grooming')
                                                     <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="scissors"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" /></svg>
                                                 @else
@@ -201,7 +206,7 @@
                                             <span class="flex min-w-0 flex-1 flex-col gap-0.5 pr-6">
                                                 <span class="text-dashboard-body-strong font-semibold text-text-primary">{{ $serviceTitle }}</span>
                                                 <span class="{{ $hintClass }}">{{ $serviceHint }}</span>
-                                                <span class="pt-1 text-dashboard-body font-semibold text-text-accent">{{ $servicePrice }}</span>
+                                                <span class="pt-1 text-dashboard-body font-bold text-text-primary">{{ $servicePrice }}</span>
                                             </span>
                                             <span class="absolute right-4 top-4 {{ $radioDotClass($isSelectedService) }}" aria-hidden="true" data-radio="{{ $isSelectedService ? 'on' : 'off' }}"></span>
                                         </a>
@@ -223,7 +228,7 @@
                                         Belum ada anabul di akunmu. Tambahkan dulu lewat tombol Tambah anabul.
                                     </p>
                                 @else
-                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                         @foreach ($pets as $pet)
                                             @php
                                                 $isSelectedPet = $wizard['pet_id'] === $pet->id;
@@ -235,21 +240,32 @@
                                             @endphp
                                             <a
                                                 href="{{ $stepUrl(1, $petChange) }}"
-                                                class="{{ $choiceClass($isSelectedPet) }} items-center"
+                                                class="{{ $choiceClass($isSelectedPet) }} flex-col"
                                                 data-pet-id="{{ $pet->id }}"
                                                 @if ($isSelectedPet) aria-current="true" @endif
                                             >
-                                                @if ($pet->photo_path)
-                                                    <img src="{{ asset($pet->photo_path) }}" alt="" class="size-12 shrink-0 rounded-full object-cover">
-                                                @else
-                                                    <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-action-primary text-dashboard-section-title font-bold text-action-on-primary" aria-hidden="true">{{ $petInitial($pet) }}</span>
-                                                @endif
-                                                <span class="flex min-w-0 flex-1 flex-col">
-                                                    <span class="truncate text-dashboard-body-strong font-semibold text-text-primary">{{ $pet->name }}</span>
-                                                    <span class="{{ $hintClass }}">{{ ucfirst(strtolower($pet->species)) }} · {{ ucfirst(strtolower($pet->gender)) }}</span>
-                                                    <span class="truncate text-dashboard-label text-text-tertiary">{{ $pet->breed }} · {{ $pet->weight }}</span>
+                                                <span class="flex items-start gap-3">
+                                                    @if ($pet->photo_path)
+                                                        <img src="{{ asset($pet->photo_path) }}" alt="" class="size-11 shrink-0 rounded-full object-cover">
+                                                    @else
+                                                        <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-dashboard-body-strong font-bold text-text-primary" aria-hidden="true">{{ $petInitial($pet) }}</span>
+                                                    @endif
+                                                    <span class="flex min-w-0 flex-1 flex-col">
+                                                        <span class="truncate text-dashboard-body-strong font-semibold text-text-primary">{{ $pet->name }}</span>
+                                                        <span class="{{ $hintClass }}">{{ ucfirst(strtolower($pet->species)) }} · {{ ucfirst(strtolower($pet->gender)) }}</span>
+                                                    </span>
+                                                    <span class="{{ $radioDotClass($isSelectedPet) }}" aria-hidden="true" data-radio="{{ $isSelectedPet ? 'on' : 'off' }}"></span>
                                                 </span>
-                                                <span class="{{ $radioDotClass($isSelectedPet) }}" aria-hidden="true" data-radio="{{ $isSelectedPet ? 'on' : 'off' }}"></span>
+                                                <span class="grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3">
+                                                    <span class="flex min-w-0 flex-col">
+                                                        <span class="text-ui-caption text-text-tertiary">Ras</span>
+                                                        <span class="truncate text-dashboard-label font-bold text-text-primary">{{ $pet->breed }}</span>
+                                                    </span>
+                                                    <span class="flex min-w-0 flex-col">
+                                                        <span class="text-ui-caption text-text-tertiary">Berat</span>
+                                                        <span class="truncate text-dashboard-label font-bold text-text-primary">{{ $pet->weight }}</span>
+                                                    </span>
+                                                </span>
                                             </a>
                                         @endforeach
                                     </div>
@@ -261,7 +277,7 @@
 
                             <div class="flex items-center justify-between gap-3 border-t border-border-default pt-5">
                                 <span class="text-dashboard-label text-text-tertiary">Langkah 1 dari 4</span>
-                                <x-button size="sm" :href="$stepUrl(2)">Lanjut →</x-button>
+                                <x-button size="sm" :href="$stepUrl(2)" content-class="inline-flex items-center gap-2"><span>Lanjut</span>{!! $arrowRightIcon !!}</x-button>
                             </div>
                         @elseif ($step === 2 && ! $isPetHotel)
                             {{-- Langkah 2 Grooming: paket, tanggal, jam --}}
@@ -279,17 +295,14 @@
                                         data-service-id="{{ $service->id }}"
                                         @if ($isSelectedPackage) aria-current="true" @endif
                                     >
-                                        <span class="flex items-start justify-between gap-3">
-                                            <span class="flex items-start gap-3">
-                                                <span class="mt-0.5 {{ $radioDotClass($isSelectedPackage) }}" aria-hidden="true" data-radio="{{ $isSelectedPackage ? 'on' : 'off' }}"></span>
-                                                <span class="flex flex-col gap-0.5">
-                                                    <span class="text-dashboard-body-strong font-semibold text-text-primary">{{ $service->name }}</span>
-                                                    @if ($service->target_pet)
-                                                        <span class="{{ $hintClass }}">Untuk {{ $service->target_pet }}</span>
-                                                    @endif
-                                                </span>
+                                        <span class="flex items-start gap-3">
+                                            <span class="mt-0.5 {{ $radioDotClass($isSelectedPackage) }}" aria-hidden="true" data-radio="{{ $isSelectedPackage ? 'on' : 'off' }}"></span>
+                                            <span class="flex flex-col gap-0.5">
+                                                <span class="text-dashboard-body-strong font-semibold text-text-primary">{{ $service->name }}</span>
+                                                @if ($service->target_pet)
+                                                    <span class="{{ $hintClass }}">Untuk {{ $service->target_pet }}</span>
+                                                @endif
                                             </span>
-                                            <span class="text-dashboard-section-title font-bold text-text-primary">{{ $formatRupiah($service->price) }}</span>
                                         </span>
                                         @if (! empty($service->features))
                                             <ul class="flex flex-wrap gap-x-4 gap-y-1 pl-8 text-dashboard-label text-text-secondary">
@@ -298,10 +311,17 @@
                                                 @endforeach
                                             </ul>
                                         @endif
-                                        <span class="flex flex-wrap gap-x-6 gap-y-1 border-t border-border-default pt-2 pl-8 text-dashboard-label text-text-secondary">
-                                            <span>Harga <strong class="text-text-primary">{{ $formatRupiah($service->price) }}</strong></span>
-                                            <span>DP <strong class="text-text-primary">{{ $formatRupiah(min(max((int) $service->dp_amount, 0), (int) $service->price)) }}</strong></span>
-                                            <span>Durasi <strong class="text-text-primary">{{ $service->duration_note ?: '± ' . $slotDuration . ' menit' }}</strong></span>
+                                        <span class="mt-3 flex flex-wrap gap-8 pl-8" data-package-facts>
+                                            @foreach ([
+                                                'Harga' => $formatRupiah($service->price),
+                                                'DP' => $formatRupiah(min(max((int) $service->dp_amount, 0), (int) $service->price)),
+                                                'Durasi' => $service->duration_note ?: '± ' . $slotDuration . ' menit',
+                                            ] as $factLabel => $factValue)
+                                                <span class="flex flex-col gap-0.5">
+                                                    <span class="text-ui-caption text-text-tertiary">{{ $factLabel }}</span>
+                                                    <span class="text-dashboard-body-strong font-bold text-text-primary">{{ $factValue }}</span>
+                                                </span>
+                                            @endforeach
                                         </span>
                                     </a>
                                 @empty
@@ -318,13 +338,13 @@
                                     <p class="{{ $hintClass }}">{{ $openingHoursSummary }}</p>
                                 </div>
 
-                                <div class="grid grid-cols-7 gap-2">
+                                <div class="flex flex-wrap gap-2" data-date-options>
                                     @foreach ($dateOptions as $option)
                                         @php
                                             $isSelectedDate = $option['date'] === $selectedDate;
                                             $isDateDisabled = $option['closed'] || $option['available'] === 0;
                                             $dateCardClass = \Illuminate\Support\Arr::toCssClasses([
-                                                'flex flex-col items-center rounded-2xl border py-3 text-center transition-colors',
+                                                'flex w-[72px] flex-col items-center justify-center gap-0.5 rounded-2xl border py-3.5 text-center transition-colors',
                                                 'border-border-strong bg-bg-inverse text-text-inverse' => $isSelectedDate,
                                                 'border-border-default bg-bg-surface text-text-primary hover:border-border-strong' => ! $isSelectedDate && ! $isDateDisabled,
                                                 'cursor-not-allowed border-dashed border-border-default bg-bg-subtle text-text-tertiary' => ! $isSelectedDate && $isDateDisabled,
@@ -332,14 +352,14 @@
                                         @endphp
                                         @if ($isDateDisabled && ! $isSelectedDate)
                                             <span class="{{ $dateCardClass }}" data-date="{{ $option['date'] }}" aria-disabled="true">
-                                                <span class="text-ui-eyebrow font-bold tracking-ui-eyebrow">{{ $option['day'] }}</span>
-                                                <span class="text-dashboard-section-title font-bold">{{ $option['number'] }}</span>
+                                                <span class="text-ui-caption font-semibold uppercase">{{ $option['day'] }}</span>
+                                                <span class="text-dashboard-page-title font-bold leading-none">{{ $option['number'] }}</span>
                                                 <span class="text-ui-caption">{{ $option['closed'] ? 'Tutup' : 'Penuh' }}</span>
                                             </span>
                                         @else
                                             <a href="{{ $stepUrl(2, ['tanggal' => $option['date'], 'jam' => null]) }}" class="{{ $dateCardClass }}" data-date="{{ $option['date'] }}" @if ($isSelectedDate) aria-current="date" @endif>
-                                                <span class="text-ui-eyebrow font-bold tracking-ui-eyebrow">{{ $option['day'] }}</span>
-                                                <span class="text-dashboard-section-title font-bold">{{ $option['number'] }}</span>
+                                                <span class="text-ui-caption font-semibold uppercase">{{ $option['day'] }}</span>
+                                                <span class="text-dashboard-page-title font-bold leading-none">{{ $option['number'] }}</span>
                                                 <span class="text-ui-caption">{{ $option['month'] }}</span>
                                             </a>
                                         @endif
@@ -399,10 +419,12 @@
                                 @enderror
                             </section>
 
-                            <div class="flex items-center justify-between gap-3 border-t border-border-default pt-5">
-                                <x-button variant="ghost" size="sm" :href="$stepUrl(1)">← Kembali</x-button>
-                                <span class="text-dashboard-label text-text-tertiary">Langkah 2 dari 4</span>
-                                <x-button size="sm" :href="$stepUrl(3)">Lanjut →</x-button>
+                            <div class="flex flex-wrap items-center gap-3 border-t border-border-default pt-5">
+                                <x-button variant="ghost" size="sm" :href="$stepUrl(1)" content-class="inline-flex items-center gap-2">{!! $arrowLeftIcon !!}<span>Kembali</span></x-button>
+                                <div class="ml-auto flex items-center gap-4">
+                                    <span class="text-dashboard-label text-text-tertiary">Langkah 2 dari 4</span>
+                                    <x-button size="sm" :href="$stepUrl(3)" content-class="inline-flex items-center gap-2"><span>Lanjut</span>{!! $arrowRightIcon !!}</x-button>
+                                </div>
                             </div>
                         @elseif ($step === 2)
                             {{-- Langkah 2 Pet Hotel: harga otomatis & tanggal menginap --}}
@@ -422,7 +444,7 @@
                                             </span>
                                         </span>
                                         <span class="inline-flex items-center gap-1.5 rounded-pill bg-brand-yellow-100 px-3 py-1.5 text-ui-caption font-semibold text-text-primary" data-pet-weight>
-                                            <svg class="size-4 shrink-0 text-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="scale"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 8.5a6 6 0 0 1 8 0l-2.5 3a2 2 0 0 0-3 0z" /></svg>
+                                            <svg class="size-4 shrink-0 text-text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="scale"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 8.5a6 6 0 0 1 8 0l-2.5 3a2 2 0 0 0-3 0z" /></svg>
                                             {{ $selectedPet->name }} · {{ $selectedPet->weight }}
                                         </span>
                                     </div>
@@ -469,7 +491,7 @@
                                 </div>
 
                                 <div class="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr_auto]" data-stay-summary>
-                                    <div class="flex flex-col gap-0.5 rounded-2xl border border-border-default px-4 py-3" data-stay-box="checkin">
+                                    <div class="flex flex-col gap-0.5 rounded-2xl bg-neutral-100 px-5 py-4" data-stay-box="checkin">
                                         <span class="{{ $eyebrowClass }}">Check-in</span>
                                         <span class="text-dashboard-body-strong font-semibold text-text-primary">
                                             {{ $wizard['checkin'] ? \Illuminate\Support\Carbon::parse($wizard['checkin'])->locale('id')->translatedFormat('l, j M Y') : 'Pilih tanggal' }}
@@ -477,7 +499,7 @@
                                         <span class="text-dashboard-label text-text-secondary">Mulai {{ $checkInTime }}</span>
                                     </div>
                                     <span class="hidden items-center text-text-tertiary sm:flex" aria-hidden="true">→</span>
-                                    <div class="flex flex-col gap-0.5 rounded-2xl border border-border-default px-4 py-3" data-stay-box="checkout">
+                                    <div class="flex flex-col gap-0.5 rounded-2xl bg-neutral-100 px-5 py-4" data-stay-box="checkout">
                                         <span class="{{ $eyebrowClass }}">Check-out</span>
                                         <span class="text-dashboard-body-strong font-semibold text-text-primary">
                                             {{ $wizard['checkout'] ? \Illuminate\Support\Carbon::parse($wizard['checkout'])->locale('id')->translatedFormat('l, j M Y') : 'Pilih tanggal' }}
@@ -494,10 +516,12 @@
                                 @enderror
                             </section>
 
-                            <div class="flex items-center justify-between gap-3 border-t border-border-default pt-5">
-                                <x-button variant="ghost" size="sm" :href="$stepUrl(1)">← Kembali</x-button>
-                                <span class="text-dashboard-label text-text-tertiary">Langkah 2 dari 4</span>
-                                <x-button size="sm" :href="$stepUrl(3)">Lanjut →</x-button>
+                            <div class="flex flex-wrap items-center gap-3 border-t border-border-default pt-5">
+                                <x-button variant="ghost" size="sm" :href="$stepUrl(1)" content-class="inline-flex items-center gap-2">{!! $arrowLeftIcon !!}<span>Kembali</span></x-button>
+                                <div class="ml-auto flex items-center gap-4">
+                                    <span class="text-dashboard-label text-text-tertiary">Langkah 2 dari 4</span>
+                                    <x-button size="sm" :href="$stepUrl(3)" content-class="inline-flex items-center gap-2"><span>Lanjut</span>{!! $arrowRightIcon !!}</x-button>
+                                </div>
                             </div>
                         @elseif ($step === 3)
                             {{-- Langkah 3: skrining awal (+ syarat penitipan untuk Pet Hotel) --}}
@@ -513,25 +537,27 @@
                                         <p class="{{ $hintClass }}">Jawab sesuai kondisi {{ $selectedPet->name }} saat ini. {{ ucfirst($caretaker) }} tetap cek ulang saat anabul datang.</p>
                                     </div>
 
-                                    @foreach ($screeningQuestions as $field => [$question])
-                                        <div class="flex items-center justify-between gap-4 rounded-xl border border-border-default px-4 py-3" data-screening="{{ $field }}">
-                                            <span class="text-dashboard-body-strong font-semibold text-text-primary">{{ $question }}</span>
-                                            <span class="inline-flex gap-1 rounded-pill bg-bg-subtle p-1" role="radiogroup" aria-label="{{ $question }}">
-                                                @foreach ([1 => 'Ya', 0 => 'Tidak'] as $answer => $answerLabel)
-                                                    <label class="block">
-                                                        <input type="radio" name="{{ $field }}" value="{{ $answer }}" class="peer sr-only" @checked((int) $wizard[$field] === $answer)>
-                                                        <span class="{{ $pillOptionClass }} h-8 border-transparent">{{ $answerLabel }}</span>
-                                                    </label>
-                                                @endforeach
-                                            </span>
-                                        </div>
-                                    @endforeach
+                                    <div class="flex w-full max-w-[440px] flex-col gap-3">
+                                        @foreach ($screeningQuestions as $field => [$question])
+                                            <div class="flex items-center justify-between gap-4 rounded-xl border border-border-default px-4 py-3" data-screening="{{ $field }}">
+                                                <span class="text-dashboard-body-strong font-semibold text-text-primary">{{ $question }}</span>
+                                                <span class="flex items-center gap-2" role="radiogroup" aria-label="{{ $question }}">
+                                                    @foreach ([1 => 'Ya', 0 => 'Tidak'] as $answer => $answerLabel)
+                                                        <label class="block">
+                                                            <input type="radio" name="{{ $field }}" value="{{ $answer }}" class="peer sr-only" @checked((int) $wizard[$field] === $answer)>
+                                                            <span class="{{ $pillOptionClass }} h-8">{{ $answerLabel }}</span>
+                                                        </label>
+                                                    @endforeach
+                                                </span>
+                                            </div>
+                                        @endforeach
+                                    </div>
                                 </fieldset>
 
                                 <div class="flex flex-col gap-2">
                                     <label for="catatan-pemilik" class="text-ui-label font-semibold text-text-primary">Catatan pemilik untuk {{ $caretaker }} (opsional)</label>
-                                    <span class="flex h-12 items-center gap-3 rounded-xl border border-border-default bg-bg-surface px-4 focus-within:border-border-strong focus-within:ring-2 focus-within:ring-action-primary/30">
-                                        <img src="{{ asset('images/design-system/clipboard-text.svg') }}" alt="" class="size-5 shrink-0">
+                                    <span class="group flex h-12 items-center gap-3 rounded-xl border border-border-default bg-bg-surface px-4 focus-within:border-border-strong focus-within:ring-2 focus-within:ring-action-primary/30">
+                                        {!! $clipboardIcon !!}
                                         <input
                                             id="catatan-pemilik"
                                             type="text"
@@ -546,14 +572,14 @@
                                 </div>
 
                                 @if ($isPetHotel)
-                                    <section class="flex flex-col gap-3 rounded-2xl border border-brand-yellow-300 bg-bg-cta p-4" aria-labelledby="syarat-title" data-pet-hotel-terms>
+                                    <section class="flex flex-col gap-4 rounded-2xl border border-brand-yellow-700 bg-neutral-100 p-6" aria-labelledby="syarat-title" data-pet-hotel-terms>
                                         <h3 id="syarat-title" class="text-dashboard-body-strong font-semibold text-text-primary">Syarat penitipan</h3>
                                         <ol class="flex flex-col gap-1.5 text-dashboard-body text-text-primary">
                                             @foreach (\App\Http\Controllers\GroomingController::PET_HOTEL_TERMS as $index => $term)
                                                 <li class="flex gap-2"><span class="font-semibold">{{ $index + 1 }}.</span><span>{{ $term }}</span></li>
                                             @endforeach
                                         </ol>
-                                        <label for="syarat-disetujui" class="flex cursor-pointer items-start gap-3 rounded-xl bg-bg-surface p-3">
+                                        <label for="syarat-disetujui" class="flex cursor-pointer items-start gap-3">
                                             <input id="syarat-disetujui" type="checkbox" name="syarat_disetujui" value="1" @checked($wizard['syarat_disetujui']) class="mt-0.5 size-5 shrink-0 rounded-sm border-border-default accent-action-secondary">
                                             <span class="flex flex-col gap-0.5">
                                                 <span class="text-dashboard-body-strong font-semibold text-text-primary">Saya sudah membaca dan menyetujui syarat penitipan di atas.</span>
@@ -566,10 +592,12 @@
                                     </section>
                                 @endif
 
-                                <div class="flex items-center justify-between gap-3 border-t border-border-default pt-5">
-                                    <x-button type="submit" variant="ghost" size="sm" name="step" value="2">← Kembali</x-button>
-                                    <span class="text-dashboard-label text-text-tertiary">Langkah 3 dari 4</span>
-                                    <x-button type="submit" size="sm" name="step" value="4">Lanjut →</x-button>
+                                <div class="flex flex-wrap items-center gap-3 border-t border-border-default pt-5">
+                                    <x-button type="submit" variant="ghost" size="sm" name="step" value="2" content-class="inline-flex items-center gap-2">{!! $arrowLeftIcon !!}<span>Kembali</span></x-button>
+                                    <div class="ml-auto flex items-center gap-4">
+                                        <span class="text-dashboard-label text-text-tertiary">Langkah 3 dari 4</span>
+                                        <x-button type="submit" size="sm" name="step" value="4" content-class="inline-flex items-center gap-2"><span>Lanjut</span>{!! $arrowRightIcon !!}</x-button>
+                                    </div>
                                 </div>
                             </form>
                         @else
@@ -583,13 +611,13 @@
                                     'qris' => [
                                         'QRIS',
                                         'GoPay, OVO, DANA, ShopeePay, m-banking',
-                                        '[#metode\_qris:checked~*_&]:border-border-strong [#metode\_qris:checked~*_&]:bg-bg-muted [#metode\_qris:checked~*_&]:ring-1 [#metode\_qris:checked~*_&]:ring-border-strong [#metode\_qris:focus-visible~*_&]:outline-2 [#metode\_qris:focus-visible~*_&]:outline-offset-2 [#metode\_qris:focus-visible~*_&]:outline-brand-yellow-700',
+                                        '[#metode\_qris:checked~*_&]:border-border-strong [#metode\_qris:checked~*_&]:bg-neutral-100 [#metode\_qris:checked~*_&]:ring-1 [#metode\_qris:checked~*_&]:ring-border-strong [#metode\_qris:focus-visible~*_&]:outline-2 [#metode\_qris:focus-visible~*_&]:outline-offset-2 [#metode\_qris:focus-visible~*_&]:outline-brand-yellow-700',
                                         '[#metode\_qris:checked~*_&]:border-[6px] [#metode\_qris:checked~*_&]:border-border-strong',
                                     ],
                                     'transfer' => [
                                         'Transfer bank',
                                         'Transfer manual ke rekening ' . $payment['shop_name'],
-                                        '[#metode\_transfer:checked~*_&]:border-border-strong [#metode\_transfer:checked~*_&]:bg-bg-muted [#metode\_transfer:checked~*_&]:ring-1 [#metode\_transfer:checked~*_&]:ring-border-strong [#metode\_transfer:focus-visible~*_&]:outline-2 [#metode\_transfer:focus-visible~*_&]:outline-offset-2 [#metode\_transfer:focus-visible~*_&]:outline-brand-yellow-700',
+                                        '[#metode\_transfer:checked~*_&]:border-border-strong [#metode\_transfer:checked~*_&]:bg-neutral-100 [#metode\_transfer:checked~*_&]:ring-1 [#metode\_transfer:checked~*_&]:ring-border-strong [#metode\_transfer:focus-visible~*_&]:outline-2 [#metode\_transfer:focus-visible~*_&]:outline-offset-2 [#metode\_transfer:focus-visible~*_&]:outline-brand-yellow-700',
                                         '[#metode\_transfer:checked~*_&]:border-[6px] [#metode\_transfer:checked~*_&]:border-border-strong',
                                     ],
                                 ];
@@ -620,24 +648,24 @@
 
                                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             @foreach ($paymentMethods as $method => [$methodLabel, $methodHint, $cardCheckedClass, $dotCheckedClass])
-                                                <label for="metode_{{ $method }}" class="relative flex h-full cursor-pointer items-start gap-3 rounded-2xl border border-border-default bg-bg-surface p-4 transition-colors hover:border-border-strong {{ $cardCheckedClass }}" data-payment-method="{{ $method }}">
-                                                    <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-yellow-100 text-text-accent" aria-hidden="true">
+                                                <label for="metode_{{ $method }}" class="flex h-full cursor-pointer items-center gap-3 rounded-2xl border border-border-default bg-bg-surface p-4 transition-colors hover:border-border-strong {{ $cardCheckedClass }}" data-payment-method="{{ $method }}">
+                                                    <span class="size-5 shrink-0 rounded-full border-2 border-neutral-300 bg-bg-surface {{ $dotCheckedClass }}" aria-hidden="true" data-radio-dot></span>
+                                                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-yellow-100 text-text-primary" aria-hidden="true">
                                                         @if ($method === 'qris')
                                                             <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="qr"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" /></svg>
                                                         @else
                                                             <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="bank"><path d="M3 9.5 12 4l9 5.5" /><path d="M4 10h16M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18" /></svg>
                                                         @endif
                                                     </span>
-                                                    <span class="flex min-w-0 flex-1 flex-col gap-0.5 pr-6">
+                                                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                                                         <span class="text-dashboard-body-strong font-semibold text-text-primary">{{ $methodLabel }}</span>
                                                         <span class="{{ $hintClass }}">{{ $methodHint }}</span>
                                                     </span>
-                                                    <span class="absolute right-4 top-4 size-5 rounded-full border-2 border-neutral-300 bg-bg-surface {{ $dotCheckedClass }}" aria-hidden="true"></span>
                                                 </label>
                                             @endforeach
                                         </div>
 
-                                        <div class="hidden rounded-2xl bg-neutral-100/80 p-5 peer-checked/qris:block" data-payment-panel="qris">
+                                        <div class="hidden rounded-2xl bg-neutral-100 p-6 peer-checked/qris:block" data-payment-panel="qris">
                                             <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
                                                 <figure class="flex shrink-0 flex-col items-center gap-2 self-center rounded-xl bg-bg-surface p-3">
                                                     @if ($payment['qris_url'])
@@ -663,22 +691,22 @@
                                             </div>
                                         </div>
 
-                                        <div class="hidden rounded-2xl bg-neutral-100/80 p-5 peer-checked/transfer:block" data-payment-panel="transfer">
+                                        <div class="hidden rounded-2xl bg-neutral-100 p-6 peer-checked/transfer:block" data-payment-panel="transfer">
                                             <div class="flex flex-wrap items-center justify-between gap-3">
                                                 <div class="flex min-w-0 flex-col gap-0.5">
                                                     <span class="{{ $eyebrowClass }}">Transfer ke</span>
                                                     <span class="text-dashboard-section-title font-bold text-text-primary">
-                                                        {{ $payment['bank']['bank'] }}@if ($payment['bank']['nomor']) · <span class="select-all" data-account-number>{{ $payment['bank']['nomor'] }}</span>@endif
+                                                        {{ $payment['bank']['bank'] }}@if ($payment['bank']['nomor']) · <span class="cursor-text select-all" data-account-number>{{ $payment['bank']['nomor'] }}</span>@endif
                                                     </span>
                                                     @if ($payment['bank']['atas_nama'])
                                                         <span class="{{ $hintClass }}">a.n. {{ $payment['bank']['atas_nama'] }}</span>
                                                     @endif
                                                 </div>
                                                 @if ($payment['bank']['nomor'])
-                                                    <span class="inline-flex h-9 shrink-0 select-none items-center rounded-pill bg-action-secondary px-4 text-ui-button-sm font-semibold text-action-on-secondary" title="Klik nomor rekening sekali untuk memilih semuanya, lalu salin" data-copy-hint>Salin</span>
+                                                    <button type="button" class="inline-flex h-9 shrink-0 cursor-pointer select-none items-center rounded-pill bg-action-secondary px-4 text-ui-button-sm font-semibold text-action-on-secondary transition-opacity hover:opacity-90" data-copy-text="{{ preg_replace('/\D+/', '', $payment['bank']['nomor']) }}" data-copy-hint>Salin</button>
                                                 @endif
                                             </div>
-                                            <hr class="my-4 border-border-default">
+                                            <hr class="my-4 border-border-strong/10">
                                             <div class="flex items-center justify-between gap-3">
                                                 <span class="text-dashboard-label text-text-secondary">Nominal DP</span>
                                                 <strong class="text-dashboard-page-title font-bold text-text-primary">{{ $formatRupiah($summary['dp']) }}</strong>
@@ -689,18 +717,19 @@
                                         @enderror
                                     </fieldset>
 
-                                    <p role="note" class="flex items-start gap-3 rounded-2xl border border-brand-yellow-300 bg-bg-cta px-4 py-3 text-dashboard-body text-text-primary" data-payment-deadline>
-                                        <img src="{{ asset('images/design-system/clock.svg') }}" alt="" class="mt-0.5 size-5 shrink-0">
+                                    <p role="note" class="flex items-start gap-3 rounded-2xl bg-brand-yellow-100 px-4 py-3 text-dashboard-body text-brand-yellow-800" data-payment-deadline>
+                                        <svg class="mt-0.5 size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="clock"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
                                         <span><strong class="font-semibold">Bayar sebelum {{ $payment['deadline_label'] }}.</strong> Lewat batas, reservasi otomatis dibatalkan dan slot dilepas.</span>
                                     </p>
 
                                     <div class="flex flex-col gap-2">
                                         <span class="{{ $eyebrowClass }}">Upload bukti bayar</span>
-                                        <label for="bukti-bayar" class="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-neutral-300 bg-neutral-100/50 p-6 text-center transition-colors hover:bg-bg-muted">
-                                            <svg class="size-7 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="upload"><path d="M12 15V3M7 8l5-5 5 5" /><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
-                                            <span class="text-dashboard-body-strong font-semibold text-text-primary">Klik atau seret screenshot bukti bayar</span>
-                                            <span class="text-dashboard-label text-text-tertiary">JPG / PNG · maks 2 MB</span>
-                                            <input id="bukti-bayar" type="file" name="bukti_bayar" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="mt-2 max-w-full text-dashboard-label text-text-secondary file:mr-3 file:h-9 file:cursor-pointer file:rounded-pill file:border-0 file:bg-bg-inverse file:px-4 file:text-ui-button-sm file:font-semibold file:text-text-inverse hover:file:bg-bg-inverse-raised">
+                                        <label for="bukti-bayar" class="block w-full cursor-pointer rounded-2xl border border-dashed border-neutral-400 bg-neutral-100 px-4 py-8 text-center transition hover:bg-neutral-200">
+                                            <svg class="mx-auto size-7 text-text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="upload"><path d="M12 15V3M7 8l5-5 5 5" /><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
+                                            <span class="mt-2 block text-dashboard-body-strong font-bold text-text-primary">Klik atau seret screenshot bukti bayar</span>
+                                            <span class="mt-1 block text-dashboard-label text-text-tertiary">JPG / PNG · maks 2 MB</span>
+                                            <span class="mt-3 hidden text-dashboard-label font-semibold text-text-primary" data-file-name-for="bukti-bayar"></span>
+                                            <input id="bukti-bayar" type="file" name="bukti_bayar" accept="image/png,image/jpeg" class="hidden">
                                         </label>
                                         @error('bukti_bayar')
                                             <p class="{{ $fieldErrorClass }}">{{ $message }}</p>
@@ -711,16 +740,14 @@
                                     <p class="rounded-md bg-status-approved-bg px-4 py-3 text-dashboard-body text-status-approved-fg">Paket ini tanpa DP, jadi reservasi langsung disetujui setelah dikirim.</p>
                                 @endif
 
-                                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-default pt-5">
-                                    <x-button variant="ghost" size="sm" :href="$stepUrl(3)">← Kembali</x-button>
-                                    <div class="flex flex-wrap items-center gap-3">
-                                        @if ($summary['dp'] > 0)
-                                            <x-button type="submit" variant="ghost" size="sm" name="aksi" value="bayar_nanti" class="bg-bg-surface">Bayar nanti</x-button>
-                                            <x-button type="submit" size="sm" name="aksi" value="kirim_bukti">Kirim bukti &amp; selesai ✓</x-button>
-                                        @else
-                                            <x-button type="submit" size="sm" name="aksi" value="bayar_nanti">Kirim reservasi ✓</x-button>
-                                        @endif
-                                    </div>
+                                <div class="flex flex-wrap items-center gap-3 border-t border-border-default pt-5">
+                                    <x-button variant="ghost" size="sm" :href="$stepUrl(3)" content-class="inline-flex items-center gap-2">{!! $arrowLeftIcon !!}<span>Kembali</span></x-button>
+                                    @if ($summary['dp'] > 0)
+                                        <x-button type="submit" variant="ghost" size="sm" name="aksi" value="bayar_nanti" class="bg-bg-surface">Bayar nanti</x-button>
+                                        <x-button type="submit" size="sm" name="aksi" value="kirim_bukti">Kirim bukti &amp; selesai ✓</x-button>
+                                    @else
+                                        <x-button type="submit" size="sm" name="aksi" value="bayar_nanti">Kirim reservasi ✓</x-button>
+                                    @endif
                                 </div>
                             </form>
                         @endif
@@ -742,15 +769,15 @@
                         <dl class="flex flex-col gap-3 border-t border-border-default pt-4">
                             <div class="flex items-center justify-between gap-3" data-summary="total">
                                 <dt class="text-dashboard-label text-text-secondary">Total</dt>
-                                <dd class="text-dashboard-body-strong font-semibold text-text-primary">{{ $summary['ada_harga'] ? $formatRupiah($summary['total']) : '—' }}</dd>
+                                <dd class="text-dashboard-body-strong font-bold text-text-primary">{{ $summary['ada_harga'] ? $formatRupiah($summary['total']) : '—' }}</dd>
                             </div>
-                            <div class="flex items-center justify-between gap-3 rounded-md bg-bg-muted px-3 py-2" data-summary="dp">
-                                <dt class="text-dashboard-label font-semibold text-text-primary">DP dibayar sekarang</dt>
-                                <dd class="text-dashboard-section-title font-bold text-text-primary">{{ $summary['ada_harga'] ? $formatRupiah($summary['dp']) : '—' }}</dd>
+                            <div class="flex items-center justify-between gap-3" data-summary="dp">
+                                <dt class="text-dashboard-label text-text-secondary">DP dibayar sekarang</dt>
+                                <dd class="text-dashboard-body-strong font-bold text-text-primary">{{ $summary['ada_harga'] ? $formatRupiah($summary['dp']) : '—' }}</dd>
                             </div>
                             <div class="flex items-center justify-between gap-3" data-summary="sisa">
                                 <dt class="text-dashboard-label text-text-secondary">Sisa bayar di toko</dt>
-                                <dd class="text-dashboard-body-strong font-semibold text-text-primary">{{ $summary['ada_harga'] ? $formatRupiah($summary['sisa']) : '—' }}</dd>
+                                <dd class="text-dashboard-body-strong font-bold text-text-primary">{{ $summary['ada_harga'] ? $formatRupiah($summary['sisa']) : '—' }}</dd>
                             </div>
                         </dl>
                     </aside>
@@ -778,7 +805,7 @@
                             <p class="{{ $hintClass }}">Tersimpan ke Anabul Saya dan langsung terpilih di reservasi ini.</p>
                         </div>
                         <a href="{{ $closeModalUrl }}" class="{{ $closeButtonClass }}" aria-label="Tutup">
-                            <span aria-hidden="true">&times;</span>
+                            <svg class="h-5 w-5 text-neutral-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
                         </a>
                     </div>
 
@@ -793,18 +820,19 @@
                     @endif
 
                     <div class="flex items-center gap-4">
-                        <label for="pet_photo" class="flex size-20 shrink-0 cursor-pointer flex-col items-center justify-center rounded-full border border-dashed border-border-strong bg-bg-subtle text-center text-ui-caption text-text-secondary hover:bg-bg-muted">
-                            <span aria-hidden="true" class="text-dashboard-section-title">+</span>
-                            Foto (opsional)
+                        <label for="pet_photo" class="relative flex h-24 w-24 shrink-0 cursor-pointer flex-col overflow-hidden items-center justify-center gap-1 rounded-full border border-dashed border-neutral-400 bg-neutral-100 text-center text-ui-caption text-text-secondary transition-colors hover:bg-bg-subtle" title="JPG / PNG / WEBP · maks 2 MB">
+                            <svg class="size-5 text-neutral-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                            <span>Foto (opsional)</span>
+                            <input id="pet_photo" type="file" name="photo" accept="image/*" class="hidden">
+                            <img src="" alt="Pratinjau foto anabul" class="absolute inset-0 hidden h-full w-full rounded-full object-cover" data-preview-for="pet_photo">
                         </label>
                         <div class="flex min-w-0 flex-1 flex-col gap-2">
                             <label for="pet-name" class="text-ui-label font-semibold text-text-primary">Nama anabul</label>
-                            <input id="pet-name" type="text" name="name" value="{{ old('name') }}" maxlength="100" required placeholder="Contoh: Luna" class="{{ $textFieldClass }}">
+                            <span class="{{ $iconFieldClass }}">
+                                {!! $pawIcon !!}
+                                <input id="pet-name" type="text" name="name" value="{{ old('name') }}" maxlength="100" required placeholder="Contoh: Momo" class="{{ $iconInputClass }}">
+                            </span>
                         </div>
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <input id="pet_photo" type="file" name="photo" accept="image/*" class="block w-full rounded-xl border border-border-default bg-bg-subtle p-1.5 text-dashboard-label text-text-secondary file:mr-3 file:h-9 file:cursor-pointer file:rounded-pill file:border-0 file:bg-bg-inverse file:px-4 file:text-ui-button-sm file:font-semibold file:text-text-inverse hover:file:bg-bg-inverse-raised">
-                        <p class="text-ui-caption text-text-tertiary">JPG / PNG / WEBP · maks 2 MB</p>
                     </div>
 
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -832,29 +860,41 @@
                         </fieldset>
                     </div>
 
-                    <div class="flex flex-col gap-2">
-                        <label for="pet-breed" class="text-ui-label font-semibold text-text-primary">Ras / breed</label>
-                        <input id="pet-breed" type="text" name="breed" value="{{ old('breed') }}" maxlength="100" required placeholder="Contoh: Persia, Kampung, Pomeranian" class="{{ $textFieldClass }}">
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div class="flex flex-col gap-2">
-                            <label for="pet-age" class="text-ui-label font-semibold text-text-primary">Umur (tahun)</label>
-                            <input id="pet-age" type="number" name="age_years" value="{{ old('age_years') }}" min="0" max="40" required placeholder="2" class="{{ $textFieldClass }}">
+                            <label for="pet-breed" class="text-ui-label font-semibold text-text-primary">Ras / breed</label>
+                            <span class="{{ $iconFieldClass }}">
+                                {!! $pawIcon !!}
+                                <input id="pet-breed" type="text" name="breed" value="{{ old('breed') }}" maxlength="100" required placeholder="Persia" class="{{ $iconInputClass }}">
+                            </span>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <label for="pet-age" class="text-ui-label font-semibold text-text-primary">Umur</label>
+                            <span class="{{ $iconFieldClass }}">
+                                <svg class="size-4 shrink-0 text-text-tertiary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="calendar"><rect x="3" y="4" width="18" height="17" rx="2.5" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                                <input id="pet-age" type="number" name="age_years" value="{{ old('age_years') }}" min="0" max="40" required placeholder="2 tahun" class="{{ $iconInputClass }}">
+                            </span>
                         </div>
                         <div class="flex flex-col gap-2">
                             <label for="pet-weight" class="text-ui-label font-semibold text-text-primary">Berat (kg)</label>
-                            <input id="pet-weight" type="number" name="weight_kg" value="{{ old('weight_kg') }}" min="0.1" max="200" step="0.1" required placeholder="3,5" class="{{ $textFieldClass }}">
+                            <span class="{{ $iconFieldClass }}">
+                                <svg class="size-4 shrink-0 text-text-tertiary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="scale"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 8.5a6 6 0 0 1 8 0l-2.5 3a2 2 0 0 0-3 0z" /></svg>
+                                <input id="pet-weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" name="weight_kg" value="{{ old('weight_kg') }}" required placeholder="3,5" class="{{ $iconInputClass }}">
+                            </span>
                         </div>
                     </div>
 
                     <div class="flex flex-col gap-2">
                         <label for="pet-notes" class="text-ui-label font-semibold text-text-primary">Catatan pemilik (opsional)</label>
-                        <textarea id="pet-notes" name="notes" rows="2" maxlength="1000" placeholder="Contoh: takut hair dryer" class="{{ $textFieldClass }} h-auto py-2">{{ old('notes') }}</textarea>
+                        <span class="{{ $iconFieldClass }}">
+                            {!! $clipboardIcon !!}
+                            <input id="pet-notes" type="text" name="notes" value="{{ old('notes') }}" maxlength="1000" placeholder="Contoh: alergi sampo, takut suara keras" class="{{ $iconInputClass }}">
+                        </span>
                     </div>
 
-                    <p class="rounded-md bg-bg-muted px-4 py-3 text-dashboard-label text-text-primary">
-                        Berat menentukan ukuran &amp; harga Pet Hotel anjing (Small &lt; 4 kg · Medium 4–10 kg · Large &gt; 10 kg).
+                    <p class="flex items-start gap-2.5 rounded-xl bg-neutral-100 px-4 py-3 text-xs text-neutral-700" data-weight-info>
+                        <svg class="mt-px size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
+                        <span>Berat menentukan ukuran &amp; harga Pet Hotel anjing (Small &lt; 4 kg · Medium 4–10 kg · Large &gt; 10 kg).</span>
                     </p>
 
                     <div class="flex justify-end gap-3 border-t border-border-default pt-4">
@@ -863,6 +903,45 @@
                     </div>
                 </form>
             </div>
+        @endif
+        @if ($modal === 'tambah-anabul' || ($step === 4 && $summary['dp'] > 0))
+            {{-- Helper UI ringan: salin nomor rekening, pratinjau foto anabul, dan nama file bukti bayar. Form tetap jalan tanpa JS. --}}
+            <script>
+                document.querySelectorAll('[data-copy-text]').forEach((button) => {
+                    button.addEventListener('click', async () => {
+                        const text = button.dataset.copyText;
+                        try {
+                            await navigator.clipboard.writeText(text);
+                        } catch {
+                            const field = Object.assign(document.createElement('textarea'), { value: text });
+                            document.body.append(field);
+                            field.select();
+                            document.execCommand('copy');
+                            field.remove();
+                        }
+                        button.textContent = 'Tersalin ✓';
+                        clearTimeout(button.resetTimer);
+                        button.resetTimer = setTimeout(() => { button.textContent = 'Salin'; }, 2000);
+                    });
+                });
+
+                document.querySelectorAll('[data-preview-for]').forEach((preview) => {
+                    document.getElementById(preview.dataset.previewFor)?.addEventListener('change', (event) => {
+                        const [file] = event.target.files;
+                        if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+                        preview.src = file ? URL.createObjectURL(file) : '';
+                        preview.classList.toggle('hidden', ! file);
+                    });
+                });
+
+                document.querySelectorAll('[data-file-name-for]').forEach((label) => {
+                    document.getElementById(label.dataset.fileNameFor)?.addEventListener('change', (event) => {
+                        const [file] = event.target.files;
+                        label.textContent = file ? `File dipilih: ${file.name}` : '';
+                        label.classList.toggle('hidden', ! file);
+                    });
+                });
+            </script>
         @endif
     </body>
 </html>

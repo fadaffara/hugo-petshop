@@ -93,6 +93,10 @@ class GroomingController extends Controller
         $wizard = $this->wizardState($request);
         $pets = $request->user()?->pets()->orderBy('id')->get() ?? collect();
 
+        if ($wizard['pet_id'] !== null && ! $pets->contains('id', $wizard['pet_id'])) {
+            $wizard['pet_id'] = null;
+        }
+
         if ($wizard['pet_id'] === null && $pets->count() === 1) {
             $wizard['pet_id'] = $pets->first()->id;
         }
@@ -199,6 +203,8 @@ class GroomingController extends Controller
      */
     public function storePet(Request $request): RedirectResponse
     {
+        $this->normalizeWeightInput($request);
+
         $validated = $request->validate([
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'name' => ['required', 'string', 'max:100'],
@@ -471,6 +477,16 @@ class GroomingController extends Controller
             'catatan_pemilik' => $validated['catatan_pemilik'] ?? null,
             'perlu_pertimbangan' => ! $isHealthy || ! $isVaccinated || $this->isChecked($validated, 'ada_kutu') || $this->isChecked($validated, 'galak_agresif'),
         ];
+    }
+
+    /**
+     * Terima berat dengan koma maupun titik desimal (mis. "5,6" menjadi "5.6") sebelum divalidasi.
+     */
+    private function normalizeWeightInput(Request $request): void
+    {
+        if (is_string($request->input('weight_kg'))) {
+            $request->merge(['weight_kg' => str_replace(',', '.', trim($request->input('weight_kg')))]);
+        }
     }
 
     /**

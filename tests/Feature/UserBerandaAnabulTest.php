@@ -106,6 +106,44 @@ test('hapus opens a confirmation modal without any javascript', function () {
     assertNoInlineScript($modalHtml);
 });
 
+test('anabul saya accepts a comma as the decimal separator when saving and updating weight', function () {
+    $this->actingAs($this->customer)->post(route('anabul.store'), [
+        'name' => 'Kopi',
+        'species' => 'Anjing',
+        'gender' => 'Jantan',
+        'breed' => 'Pomeranian',
+        'weight_kg' => '5,6',
+    ])->assertSessionHasNoErrors()->assertRedirect(route('anabul.index'));
+
+    $pet = $this->customer->pets()->sole();
+    expect((float) $pet->weight_kg)->toBe(5.6);
+
+    $this->actingAs($this->customer)->put(route('anabul.update', $pet), [
+        'name' => 'Kopi',
+        'species' => 'Anjing',
+        'gender' => 'Jantan',
+        'breed' => 'Pomeranian',
+        'weight_kg' => '12,25',
+    ])->assertSessionHasNoErrors();
+
+    expect((float) $pet->refresh()->weight_kg)->toBe(12.25);
+});
+
+test('buat reservasi button opens the booking wizard with that pet preselected', function () {
+    $this->customer->pets()->create(['name' => 'Mochi', 'species' => 'Kucing', 'gender' => 'Betina', 'breed' => 'Anggora', 'weight_kg' => 4, 'hotel_size' => 'Kucing']);
+    $pet = $this->customer->pets()->create(['name' => 'Kopi', 'species' => 'Kucing', 'gender' => 'Jantan', 'breed' => 'Persia', 'weight_kg' => 3, 'hotel_size' => 'Kucing']);
+    $bookingUrl = route('grooming.create', ['pet_id' => $pet->id]);
+
+    expect($this->actingAs($this->customer)->get(route('anabul.index'))->assertOk()->getContent())
+        ->toMatch('/<a href="'.preg_quote(e($bookingUrl), '/').'" class="block">(?:(?!<\/a>).)*Buat reservasi untuk Kopi/s');
+
+    $wizardHtml = $this->actingAs($this->customer)->get($bookingUrl)->assertOk()->getContent();
+
+    expect($wizardHtml)
+        ->toMatch('/data-pet-id="'.$pet->id.'"\s+aria-current="true"/')
+        ->not->toMatch('/data-pet-id="(?!'.$pet->id.'")\d+"\s+aria-current="true"/');
+});
+
 test('hapus modal ignores pets owned by another customer', function () {
     $otherPet = User::factory()->create(['role' => 'user'])->pets()->create(['name' => 'Bruno', 'species' => 'Anjing', 'gender' => 'Jantan', 'breed' => 'Golden', 'weight_kg' => 20, 'hotel_size' => 'Large (> 10 kg)']);
 
