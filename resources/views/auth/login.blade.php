@@ -16,9 +16,9 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-bg-page font-sans text-text-primary antialiased">
-    <div class="mx-auto grid min-h-screen max-w-[1440px] grid-cols-1 lg:grid-cols-2">
+    <div class="mx-auto grid min-h-screen max-w-[1440px] grid-cols-1 items-stretch lg:grid-cols-2">
         {{-- Kolom Kiri: Form Masuk --}}
-        <div class="flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16">
+        <div class="flex flex-col justify-between px-6 py-6 sm:px-12 lg:px-16">
             {{-- Top Bar: Logo & Kembali ke Beranda --}}
             <header class="flex items-center justify-between">
                 <a href="{{ url('/') }}" class="flex items-center gap-2.5">
@@ -35,7 +35,10 @@
                 </a>
 
                 <a href="{{ url('/') }}" class="inline-flex items-center gap-1.5 text-ui-label font-medium text-text-secondary transition hover:text-text-primary">
-                    <span aria-hidden="true">&larr;</span>
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M19 12H5" />
+                        <path d="m12 19-7-7 7-7" />
+                    </svg>
                     <span>Kembali ke beranda</span>
                 </a>
             </header>

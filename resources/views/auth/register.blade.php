@@ -16,9 +16,9 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-bg-page font-sans text-text-primary antialiased">
-    <div class="mx-auto grid min-h-screen max-w-[1440px] grid-cols-1 lg:grid-cols-2">
+    <div class="mx-auto grid min-h-screen max-w-[1440px] grid-cols-1 items-stretch lg:grid-cols-2">
         {{-- Kolom Kiri: Form Buat Akun --}}
-        <div class="flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16">
+        <div class="flex flex-col justify-between px-6 py-6 sm:px-12 lg:px-16">
             {{-- Top Bar: Logo & Kembali ke Beranda --}}
             <header class="flex items-center justify-between">
                 <a href="{{ url('/') }}" class="flex items-center gap-2.5">
@@ -35,7 +35,10 @@
                 </a>
 
                 <a href="{{ url('/') }}" class="inline-flex items-center gap-1.5 text-ui-label font-medium text-text-secondary transition hover:text-text-primary">
-                    <span aria-hidden="true">&larr;</span>
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M19 12H5" />
+                        <path d="m12 19-7-7 7-7" />
+                    </svg>
                     <span>Kembali ke beranda</span>
                 </a>
             </header>
@@ -43,23 +46,6 @@
             {{-- Konten Utama Form --}}
             <main class="my-auto py-8">
                 <div class="mx-auto w-full max-w-md">
-                    {{-- Stepper: 1 Akun -> 2 Data Anabul --}}
-                    <div class="mb-5 flex items-center gap-3 text-ui-caption">
-                        <div class="flex items-center gap-2 font-semibold text-text-primary">
-                            <span class="flex h-6 w-6 items-center justify-center rounded-pill bg-bg-inverse text-text-inverse">
-                                1
-                            </span>
-                            <span>Akun</span>
-                        </div>
-                        <div class="h-px w-8 bg-border-default"></div>
-                        <div class="flex items-center gap-2 text-text-tertiary">
-                            <span class="flex h-6 w-6 items-center justify-center rounded-pill bg-bg-subtle text-text-tertiary">
-                                2
-                            </span>
-                            <span>Data anabul</span>
-                        </div>
-                    </div>
-
                     <h1 class="font-display text-mobile-h1 font-bold text-text-primary lg:text-desktop-h2">
                         Buat akun, lalu kenalkan anabulmu.
                     </h1>
@@ -153,18 +139,14 @@
                         </x-input>
 
                         <div class="pt-1">
-                            <label class="flex cursor-pointer items-start gap-2.5 text-ui-caption text-text-secondary">
+                            <label class="inline-flex cursor-pointer items-center gap-2.5 text-ui-caption text-text-secondary">
                                 <input
                                     type="checkbox"
                                     name="terms"
                                     value="1"
-                                    class="mt-0.5 h-4 w-4 rounded-sm border-border-default accent-bg-inverse"
+                                    class="h-4 w-4 rounded-sm border-border-default accent-bg-inverse"
                                 >
-                                <span>
-                                    Saya setuju dengan
-                                    <a href="#" class="font-semibold text-text-primary underline underline-offset-2">Syarat &amp; Ketentuan</a>
-                                    Hugo Petshop.
-                                </span>
+                                <span>Saya setuju dengan Syarat &amp; Ketentuan Hugo Petshop.</span>
                             </label>
                         </div>
 
