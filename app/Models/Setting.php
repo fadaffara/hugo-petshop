@@ -34,8 +34,8 @@ class Setting extends Model
     {
         return static::firstOrCreate([], [
             'shop_name' => 'Hugo Petshop',
-            'shop_address' => 'Jl. Perintis Kemerdekaan No. 45, Purwokerto',
-            'shop_phone' => '0812-3456-7890',
+            'shop_address' => 'Jl. Brigjen. Katamso Jl. Pasar Wage No.11, Kauman Lama, Purwokerto Lor, Kec. Purwokerto Tim., Kabupaten Banyumas, Jawa Tengah 53114',
+            'shop_phone' => '0812-8666-1860',
             'shop_email' => 'halo@hugopetshop.id',
             'weekday_open' => '09.00',
             'weekday_close' => '20.00',
@@ -48,5 +48,16 @@ class Setting extends Model
             'qris_image' => null,
             'automatic_cancellation' => true,
         ]);
+    }
+
+    public function whatsappUrl(): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $this->shop_phone);
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
+        }
+
+        return 'https://wa.me/' . ($digits !== '' ? $digits : '6281286661860');
     }
 }

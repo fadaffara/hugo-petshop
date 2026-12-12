@@ -1,10 +1,16 @@
+@php
+    $resolvedSetting = $setting ?? (\Illuminate\Support\Facades\Schema::hasTable('settings')
+        ? \App\Models\Setting::current()
+        : null);
+@endphp
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="light">
-        <title>{{ $setting->shop_name ?? 'Hugo Petshop' }}</title>
+        <title>{{ $resolvedSetting->shop_name ?? 'Hugo Petshop' }}</title>
         <x-favicon />
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,12 +34,12 @@
         <main class="mx-auto min-h-screen max-w-[1440px] px-4 pt-2 sm:px-6 lg:px-10">
             <x-landing.hero />
             <x-landing.about />
-            <x-landing.services />
+            <x-landing.services :setting="$resolvedSetting" />
             <x-landing.gallery :galleries="$galleries ?? null" />
             <x-landing.why-choose-us />
             <x-landing.reviews />
-            <x-landing.faq />
+            <x-landing.faq :setting="$resolvedSetting" />
         </main>
-        <x-landing.footer :setting="$setting ?? null" />
+        <x-landing.footer :setting="$resolvedSetting" />
     </body>
 </html>

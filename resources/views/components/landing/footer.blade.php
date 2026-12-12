@@ -4,7 +4,7 @@
 
 @php
     $shopName = $setting->shop_name ?? 'Hugo Petshop';
-    $shopAddress = $setting->shop_address ?? 'Jl. Pasar Wage No. 11, Kauman Lama, Purwokerto Lor, Purwokerto Timur, Banyumas 53114';
+    $shopAddress = $setting->shop_address ?? 'Jl. Brigjen. Katamso Jl. Pasar Wage No.11, Kauman Lama, Purwokerto Lor, Kec. Purwokerto Tim., Kabupaten Banyumas, Jawa Tengah 53114';
     $shopPhone = $setting->shop_phone ?? '0812-8666-1860';
 
     $waDigits = preg_replace('/\D+/', '', $shopPhone);
@@ -12,6 +12,10 @@
         $waDigits = '62' . substr($waDigits, 1);
     }
     $waUrl = 'https://wa.me/' . ($waDigits ?: '6281286661860');
+
+    $reservasiUrl = auth()->check()
+        ? (auth()->user()->role === 'admin' ? route('admin.galeri.index') : route('dashboard'))
+        : route('login');
 
     $weekdayHours = ($setting->weekday_open ?? '09.00') . ' - ' . ($setting->weekday_close ?? '20.00') . ' WIB';
     $sundayHours = ($setting->sunday_open ?? '09.00') . ' - ' . ($setting->sunday_close ?? '17.00') . ' WIB';
@@ -42,7 +46,7 @@
         ],
         [
             'label' => 'GrabMart',
-            'href' => null,
+            'href' => 'https://r.grab.com/g/2-2-6-C7KFRXJWVUMCHA',
         ],
         [
             'label' => 'Shopee',
@@ -72,7 +76,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3 sm:gap-4">
-                <x-button href="#layanan" variant="footer-outline-primary" size="footer">
+                <x-button href="{{ $reservasiUrl }}" variant="footer-outline-primary" size="footer">
                     Cek Jadwal Kosong
                 </x-button>
                 <x-button
@@ -257,11 +261,11 @@
                     </div>
 
                     <div class="mt-6 flex items-center gap-2.5">
-                        <x-button href="#layanan" variant="footer-primary" size="footer-lg">
+                        <x-button href="{{ $reservasiUrl }}" variant="footer-primary" size="footer-lg">
                             Reservasi Sekarang
                         </x-button>
                         <x-button
-                            href="#layanan"
+                            href="{{ $reservasiUrl }}"
                             variant="footer-icon"
                             size="icon"
                             aria-label="Buat reservasi"
@@ -292,9 +296,6 @@
 
             <div class="mt-14 flex flex-wrap items-center gap-4 border-t border-text-inverse/10 pt-6 text-ui-caption text-text-inverse-secondary">
                 <p>© 2026 {{ $shopName }} Purwokerto. Dirawat dengan sepenuh hati.</p>
-                <a href="/kebijakan-privasi" class="underline underline-offset-2 transition-colors hover:text-text-inverse">
-                    Kebijakan Privasi
-                </a>
             </div>
         </div>
     </section>

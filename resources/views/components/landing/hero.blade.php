@@ -16,7 +16,7 @@
 
         <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
             <x-button href="#layanan">Lihat layanan</x-button>
-            <x-button href="#fasilitas" variant="ghost" class="bg-bg-muted">Lihat fasilitas</x-button>
+            <x-button href="#fasilitas" variant="ghost" class="bg-bg-muted transition-colors duration-200 hover:!bg-action-secondary hover:!text-action-on-secondary">Lihat fasilitas</x-button>
         </div>
     </div>
 

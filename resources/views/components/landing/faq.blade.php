@@ -1,4 +1,8 @@
+@props(['setting' => null])
+
 @php
+    $waUrl = $setting?->whatsappUrl() ?? 'https://wa.me/6281286661860';
+
     $faqCategories = [
         'reservasi' => [
             'label' => 'Reservasi & DP (4)',
@@ -179,7 +183,7 @@
             </p>
         </div>
         <x-button
-            href="https://wa.me/6281286661860"
+            href="{{ $waUrl }}"
             target="_blank"
             rel="noopener noreferrer"
             variant="marketplace-whatsapp"

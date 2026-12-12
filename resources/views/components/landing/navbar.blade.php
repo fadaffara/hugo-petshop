@@ -20,16 +20,16 @@
         </a>
 
         <nav class="hidden items-center gap-3 md:flex lg:gap-4" aria-label="Main navigation">
-            <a data-scroll-spy-link href="#top" aria-current="page" class="border-b-4 border-action-primary px-3 py-2 text-desktop-body-l font-bold leading-[1.6] text-text-primary transition-colors">
+            <a data-scroll-spy-link href="#top" aria-current="page" class="border-b-4 border-action-primary px-3 py-2 text-desktop-body-l font-bold leading-[1.6] text-text-primary transition-colors duration-200 hover:border-action-primary">
                 Beranda
             </a>
-            <a data-scroll-spy-link href="#layanan" class="border-b-4 border-transparent px-3 py-2 text-desktop-body-l font-normal leading-[1.6] text-text-primary transition-colors hover:border-action-primary">
+            <a data-scroll-spy-link href="#layanan" class="border-b-4 border-transparent px-3 py-2 text-desktop-body-l font-normal leading-[1.6] text-text-primary transition-colors duration-200 hover:border-action-primary">
                 Layanan
             </a>
-            <a data-scroll-spy-link href="#fasilitas" class="border-b-4 border-transparent px-3 py-2 text-desktop-body-l font-normal leading-[1.6] text-text-primary transition-colors hover:border-action-primary">
+            <a data-scroll-spy-link href="#fasilitas" class="border-b-4 border-transparent px-3 py-2 text-desktop-body-l font-normal leading-[1.6] text-text-primary transition-colors duration-200 hover:border-action-primary">
                 Fasilitas
             </a>
-            <a data-scroll-spy-link href="#faq" class="border-b-4 border-transparent px-3 py-2 text-desktop-body-l font-normal leading-[1.6] text-text-primary transition-colors hover:border-action-primary">
+            <a data-scroll-spy-link href="#faq" class="border-b-4 border-transparent px-3 py-2 text-desktop-body-l font-normal leading-[1.6] text-text-primary transition-colors duration-200 hover:border-action-primary">
                 FAQ
             </a>
         </nav>
@@ -49,16 +49,16 @@
             </summary>
             <div class="absolute right-0 top-full mt-3 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border-default bg-bg-surface p-4">
                 <nav class="flex flex-col gap-1" aria-label="Mobile navigation">
-                    <a data-scroll-spy-link href="#top" aria-current="page" class="block rounded-md border-b-4 border-action-primary px-3 py-2 text-desktop-body-m font-bold text-text-primary">
+                    <a data-scroll-spy-link href="#top" aria-current="page" class="block rounded-md border-b-4 border-action-primary px-3 py-2 text-desktop-body-m font-bold text-text-primary transition-colors duration-200 hover:border-action-primary hover:bg-bg-subtle">
                         Beranda
                     </a>
-                    <a data-scroll-spy-link href="#layanan" class="block rounded-md border-b-4 border-transparent px-3 py-2 text-desktop-body-m font-normal text-text-primary hover:bg-bg-subtle">
+                    <a data-scroll-spy-link href="#layanan" class="block rounded-md border-b-4 border-transparent px-3 py-2 text-desktop-body-m font-normal text-text-primary transition-colors duration-200 hover:bg-bg-subtle">
                         Layanan
                     </a>
-                    <a data-scroll-spy-link href="#fasilitas" class="block rounded-md border-b-4 border-transparent px-3 py-2 text-desktop-body-m font-normal text-text-primary hover:bg-bg-subtle">
+                    <a data-scroll-spy-link href="#fasilitas" class="block rounded-md border-b-4 border-transparent px-3 py-2 text-desktop-body-m font-normal text-text-primary transition-colors duration-200 hover:bg-bg-subtle">
                         Fasilitas
                     </a>
-                    <a data-scroll-spy-link href="#faq" class="block rounded-md border-b-4 border-transparent px-3 py-2 text-desktop-body-m font-normal text-text-primary hover:bg-bg-subtle">
+                    <a data-scroll-spy-link href="#faq" class="block rounded-md border-b-4 border-transparent px-3 py-2 text-desktop-body-m font-normal text-text-primary transition-colors duration-200 hover:bg-bg-subtle">
                         FAQ
                     </a>
                 </nav>

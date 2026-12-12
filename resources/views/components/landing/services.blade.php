@@ -1,6 +1,8 @@
-@props(['services' => null])
+@props(['services' => null, 'setting' => null])
 
 @php
+    $waUrl = $setting?->whatsappUrl() ?? 'https://wa.me/6281286661860';
+
     $activeServices = $services !== null
         ? collect($services)->where('is_active', true)->values()
         : (\Illuminate\Support\Facades\Schema::hasTable('services')
@@ -530,7 +532,7 @@
                     </x-slot:icon>
                 </x-button>
                 <x-button
-                    href="https://wa.me/6281286661860"
+                    href="{{ $waUrl }}"
                     target="_blank"
                     rel="noopener noreferrer"
                     variant="marketplace-whatsapp"
@@ -549,7 +551,7 @@
         <p class="text-center text-ui-label font-semibold leading-[1.3] text-text-secondary">
             Masih bingung pilih layanan? Konsultasi kebutuhan hewan peliharaan via
             <a
-                href="https://wa.me/6281286661860"
+                href="{{ $waUrl }}"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-text-accent underline underline-offset-2"
