@@ -577,20 +577,17 @@
                             <x-button variant="ghost" size="md" :href="$actionUrl('batal')" class="flex-1">Batalkan</x-button>
                             <x-button variant="primary" size="md" :href="$actionUrl('bayar')" class="flex-1">Tandai sudah bayar</x-button>
                         @elseif ($detail->status === \App\Models\Reservation::DISETUJUI)
-                            @php $isiReportUrl = $routeIfReady('admin.health-report.create', ['reservation' => $detail->id]); @endphp
                             <x-button variant="ghost" size="md" :href="$actionUrl('batal')">Batalkan</x-button>
-                            @if ($isiReportUrl)
-                                <x-button variant="primary" size="md" :href="$isiReportUrl">
+                            <form method="POST" action="{{ route('admin.reservasi.selesai', $detail) }}">
+                                @csrf
+                                @method('PATCH')
+                                <x-button variant="primary" size="md" type="submit">
                                     Tandai selesai &amp; isi report
                                     <x-slot:icon>
                                         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                     </x-slot:icon>
                                 </x-button>
-                            @else
-                                <span role="button" aria-disabled="true" title="Menunggu modul Health Report" class="{{ $pendingButtonClass }} bg-action-primary text-action-on-primary">
-                                    Tandai selesai &amp; isi report
-                                </span>
-                            @endif
+                            </form>
                         @elseif ($detail->status === \App\Models\Reservation::SELESAI)
                             @php
                                 $healthReport = $detail->healthReport;
@@ -605,7 +602,7 @@
                             @if ($lihatCardUrl)
                                 <x-button variant="primary" size="md" :href="$lihatCardUrl">Lihat card</x-button>
                             @else
-                                <span role="button" aria-disabled="true" title="Health Report belum diisi" class="{{ $pendingButtonClass }} bg-action-primary text-action-on-primary">Lihat card</span>
+                                <x-button variant="primary" size="md" :href="route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $detail->id])">Isi report</x-button>
                             @endif
                         @else
                             <a href="{{ $closeDetailUrl }}" class="inline-flex h-12 items-center justify-center rounded-pill bg-bg-inverse px-6 text-ui-button font-semibold leading-none text-text-inverse transition-colors hover:bg-bg-inverse-raised">Tutup</a>

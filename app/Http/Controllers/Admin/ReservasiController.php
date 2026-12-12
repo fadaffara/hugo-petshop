@@ -447,6 +447,23 @@ class ReservasiController extends Controller
     }
 
     /**
+     * Tandai layanan reservasi yang disetujui sudah selesai, lalu buka form Health Report-nya.
+     */
+    public function selesai(Reservation $reservation): RedirectResponse
+    {
+        $this->ensureStatus($reservation, [Reservation::DISETUJUI]);
+
+        $reservation->update([
+            'status' => Reservation::SELESAI,
+            'selesai_at' => now(),
+        ]);
+
+        return redirect()
+            ->route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $reservation->id])
+            ->with('success', "Reservasi {$this->nomorTampil($reservation)} ditandai selesai. Lanjut isi Health Report-nya.");
+    }
+
+    /**
      * @param  list<string>  $allowedStatuses
      */
     private function ensureStatus(Reservation $reservation, array $allowedStatuses): void

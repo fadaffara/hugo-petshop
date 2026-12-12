@@ -190,6 +190,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('/reservasi/{reservation}/tolak', [ReservasiController::class, 'tolak'])->name('reservasi.tolak');
     Route::patch('/reservasi/{reservation}/tandai-bayar', [ReservasiController::class, 'tandaiBayar'])->name('reservasi.tandai-bayar');
     Route::patch('/reservasi/{reservation}/batalkan', [ReservasiController::class, 'batalkan'])->name('reservasi.batalkan');
+    Route::patch('/reservasi/{reservation}/selesai', [ReservasiController::class, 'selesai'])->name('reservasi.selesai');
 });
 
 Route::middleware(['auth', 'role:user'])->group(function () {

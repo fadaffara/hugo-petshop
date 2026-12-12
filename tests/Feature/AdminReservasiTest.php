@@ -338,15 +338,14 @@ test('reservation detail shows health report actions for approved and finished r
 
     $response = $this->actingAs(reservasiAdmin())
         ->get(route('admin.reservasi.index', ['detail' => $reservation->id]))
-        ->assertOk()
-        ->assertSee('title="Menunggu modul Health Report"', false);
+        ->assertOk();
 
     foreach ($expectedButtons as $button) {
         $response->assertSee($button, false);
     }
 })->with([
     'approved' => [Reservation::DISETUJUI, ['Tandai selesai &amp; isi report']],
-    'finished' => [Reservation::SELESAI, ['Unduh card', 'Lihat card']],
+    'finished' => [Reservation::SELESAI, ['Unduh card', 'Isi report']],
 ]);
 
 test('finished reservation detail links to its health report only after the report is filled in', function () {
@@ -358,7 +357,8 @@ test('finished reservation detail links to its health report only after the repo
     $this->actingAs(reservasiAdmin())
         ->get($detailUrl)
         ->assertOk()
-        ->assertSee('title="Health Report belum diisi"', false);
+        ->assertSee(route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $reservation->id]))
+        ->assertDontSee('Lihat card');
 
     HealthReport::factory()->create();
     $report = HealthReport::factory()->create(['reservation_id' => $reservation->id]);
@@ -368,7 +368,7 @@ test('finished reservation detail links to its health report only after the repo
     $this->get($detailUrl)
         ->assertOk()
         ->assertSee('href="'.route('admin.health-report.show', $report).'"', false)
-        ->assertDontSee('title="Health Report belum diisi"', false);
+        ->assertDontSee('Isi report');
 });
 
 function groomingPackage(): Service
@@ -509,6 +509,9 @@ test('actions are refused when the reservation is no longer in a matching status
     'reject approved' => ['admin.reservasi.tolak', Reservation::DISETUJUI],
     'mark paid approved' => ['admin.reservasi.tandai-bayar', Reservation::DISETUJUI],
     'cancel finished' => ['admin.reservasi.batalkan', Reservation::SELESAI],
+    'finish unpaid' => ['admin.reservasi.selesai', Reservation::MENUNGGU_PEMBAYARAN],
+    'finish unverified' => ['admin.reservasi.selesai', Reservation::MENUNGGU_VERIFIKASI],
+    'finish cancelled' => ['admin.reservasi.selesai', Reservation::DIBATALKAN],
 ]);
 
 test('drawer shows the actions that fit each status and opens their modals', function (string $status, string $aksi, array $expected) {
@@ -527,15 +530,34 @@ test('drawer shows the actions that fit each status and opens their modals', fun
     'approved' => [Reservation::DISETUJUI, 'batal', ['Batalkan', 'DP dikembalikan', 'DP hangus', 'Permintaan pelanggan']],
 ]);
 
-test('customers cannot run reservation actions', function () {
-    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::MENUNGGU_VERIFIKASI);
+test('finishing an approved reservation records the time and opens its health report form', function () {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', Reservation::DISETUJUI);
+
+    $this->actingAs(reservasiAdmin())
+        ->followingRedirects()
+        ->patch(route('admin.reservasi.selesai', $reservation))
+        ->assertOk()
+        ->assertSee('ditandai selesai')
+        ->assertSee('<input type="hidden" name="reservation_id" value="'.$reservation->id.'">', false);
+
+    $reservation->refresh();
+
+    expect($reservation->status)->toBe(Reservation::SELESAI)
+        ->and($reservation->selesai_at->equalTo(now()))->toBeTrue();
+});
+
+test('customers cannot run reservation actions', function (string $route, string $status) {
+    $reservation = storedReservation(groomingPackage(), '2026-12-15', $status);
 
     $this->actingAs(User::factory()->create(['role' => 'user']))
-        ->patch(route('admin.reservasi.setujui', $reservation))
+        ->patch(route($route, $reservation))
         ->assertForbidden();
 
-    expect($reservation->refresh()->status)->toBe(Reservation::MENUNGGU_VERIFIKASI);
-});
+    expect($reservation->refresh()->status)->toBe($status);
+})->with([
+    'approve' => ['admin.reservasi.setujui', Reservation::MENUNGGU_VERIFIKASI],
+    'finish' => ['admin.reservasi.selesai', Reservation::DISETUJUI],
+]);
 
 test('filtering by one date lists only reservations scheduled on that date, including pet hotel stays over it', function () {
     $grooming = groomingPackage();
