@@ -21,7 +21,7 @@
         ? [
             'subjudul' => 'Atur slot per jam dan tutup tanggal libur',
             'tombol' => 'Atur Kuota',
-            'modal' => 'atur-kuota',
+            'panel' => 'atur-kuota',
             'info' => 'Kuota default: '.$setting->kuota_grooming_per_jam.' hewan / jam',
             'kolom' => 'Jam',
             'catatan' => 'Klik slot untuk ubah kuota atau menutupnya. Slot yang menunggu pembayaran ikut dihitung sampai batas bayar habis.',
@@ -29,7 +29,7 @@
         : [
             'subjudul' => 'Atur kapasitas kandang dan tutup tanggal check-in',
             'tombol' => 'Atur kapasitas',
-            'modal' => 'atur-kapasitas',
+            'panel' => 'atur-kapasitas',
             'info' => 'Kapasitas: kucing '.$setting->kapasitas_kucing.' kandang · anjing '.$setting->kapasitas_anjing.' kandang',
             'kolom' => 'Jenis',
             'catatan' => 'Kandang dihitung per malam: check-in hari ini, check-out maks. '.$checkoutLabel.' besok. Reservasi yang menunggu pembayaran ikut dihitung sampai batas bayar habis.',
@@ -59,7 +59,7 @@
             @vite(['resources/css/app.css'])
         @endif
     </head>
-    <body @class(['min-h-screen overflow-x-hidden bg-bg-page font-sans text-text-primary antialiased', 'overflow-hidden' => $modal !== null && $modal !== 'slot'])>
+    <body @class(['min-h-screen overflow-x-hidden bg-bg-page font-sans text-text-primary antialiased', 'overflow-hidden' => $panel !== null])>
         <div class="flex min-h-screen">
             <x-sidebar-admin active-item="Jadwal & Kuota" class="hidden md:flex" />
 
@@ -74,8 +74,8 @@
                     </div>
 
                     <div class="flex shrink-0 flex-wrap items-center gap-3">
-                        <x-button variant="secondary" size="sm" :href="$pageUrl(['modal' => 'tutup-tanggal'])">Tutup tanggal</x-button>
-                        <x-button variant="primary" size="sm" :href="$pageUrl(['modal' => $pageCopy['modal']])">{{ $pageCopy['tombol'] }}</x-button>
+                        <x-button variant="secondary" size="sm" :href="$pageUrl(['panel' => 'tutup-tanggal'])">Tutup tanggal</x-button>
+                        <x-button variant="primary" size="sm" :href="$pageUrl(['panel' => $pageCopy['panel']])">{{ $pageCopy['tombol'] }}</x-button>
                     </div>
                 </header>
 
@@ -85,7 +85,7 @@
                     </div>
                 @endif
 
-                @if ($errors->any() && $modal === null)
+                @if ($errors->any() && $modal === null && $panel === null)
                     <div role="alert" class="rounded-md border border-status-cancelled-fg/30 bg-status-cancelled-bg px-4 py-3 text-dashboard-body text-status-cancelled-fg">
                         <ul class="list-disc pl-5">
                             @foreach ($errors->all() as $error)
@@ -218,36 +218,36 @@
             </main>
         </div>
 
-        {{-- Modal & popover server-side: dibuka lewat ?modal=, ditutup dengan tautan (tanpa JavaScript) --}}
-        @if ($modal !== null && $modal !== 'slot')
-            <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:py-10" role="dialog" aria-modal="true" aria-labelledby="schedule-modal-title" data-modal="{{ $modal }}">
-                <a href="{{ $closeModalUrl }}" class="fixed inset-0 bg-bg-inverse/45" aria-label="Tutup modal" tabindex="-1"></a>
+        {{-- Panel samping server-side (pola Rekap data / Tambah reservasi): dibuka lewat ?panel=, ditutup dengan tautan (tanpa JavaScript) --}}
+        @if ($panel !== null)
+            <div class="fixed inset-0 z-50 flex justify-end bg-bg-inverse/40" data-panel="{{ $panel }}">
+                <a href="{{ $closeModalUrl }}" aria-label="Tutup panel" class="flex-1" tabindex="-1"></a>
 
-                <div class="relative flex w-full max-w-md flex-col gap-5 rounded-2xl border border-border-default bg-bg-surface p-6 shadow-2xl">
-                    <div class="flex items-start justify-between gap-4">
-                        <div class="flex flex-col gap-1">
-                            <h2 id="schedule-modal-title" class="text-dashboard-section-title font-semibold text-text-primary">
+                <section role="dialog" aria-modal="true" aria-labelledby="schedule-panel-title" class="flex h-full w-full max-w-[520px] flex-col bg-bg-surface shadow-xl">
+                    <header class="flex items-start justify-between gap-3 border-b border-border-default px-6 py-5">
+                        <div class="flex flex-col gap-0.5">
+                            <h2 id="schedule-panel-title" class="text-dashboard-section-title font-semibold text-text-primary">
                                 {{ [
                                     'tutup-tanggal' => 'Tutup tanggal',
                                     'atur-kuota' => 'Atur kuota & jam buka',
                                     'atur-kapasitas' => 'Atur kapasitas Pet Hotel',
-                                ][$modal] }}
+                                ][$panel] }}
                             </h2>
-                            <p class="text-dashboard-body text-text-secondary">
+                            <p class="text-ui-caption text-text-secondary">
                                 {{ [
                                     'tutup-tanggal' => 'Pelanggan tidak bisa memilih tanggal ini',
                                     'atur-kuota' => 'Berlaku untuk jadwal ke depan',
                                     'atur-kapasitas' => 'Jumlah kandang = batas maksimal anabul per hari',
-                                ][$modal] }}
+                                ][$panel] }}
                             </p>
                         </div>
-                        <a href="{{ $closeModalUrl }}" class="{{ $roundNavClass }}" aria-label="Tutup">
-                            <span aria-hidden="true">&times;</span>
+                        <a href="{{ $closeModalUrl }}" aria-label="Tutup" class="grid size-8 shrink-0 place-items-center rounded-full text-text-primary transition-colors hover:bg-bg-muted">
+                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke-linecap="round" /></svg>
                         </a>
-                    </div>
+                    </header>
 
                     @if ($errors->any())
-                        <div role="alert" class="rounded-md border border-status-cancelled-fg/30 bg-status-cancelled-bg px-4 py-3 text-dashboard-body text-status-cancelled-fg">
+                        <div role="alert" class="mx-6 mt-5 rounded-md border border-status-cancelled-fg/30 bg-status-cancelled-bg px-4 py-3 text-dashboard-body text-status-cancelled-fg">
                             <ul class="list-disc pl-5">
                                 @foreach ($errors->all() as $error)
                                     <li>{{ $error }}</li>
@@ -256,14 +256,16 @@
                         </div>
                     @endif
 
-                    @if ($modal === 'tutup-tanggal')
+                    @if ($panel === 'tutup-tanggal')
                         @php
                             $selectedScope = old('berlaku_untuk', 'both');
                         @endphp
-                        <form action="{{ route('admin.jadwal.closures.dates.store') }}" method="POST" class="flex flex-col gap-5" data-closure-form="tanggal">
+                        <form action="{{ route('admin.jadwal.closures.dates.store') }}" method="POST" class="flex min-h-0 flex-1 flex-col" data-closure-form="tanggal">
                             @csrf
                             <input type="hidden" name="tab" value="{{ $pageQuery['tab'] }}">
                             <input type="hidden" name="week" value="{{ $pageQuery['week'] }}">
+
+                            <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
 
                             <x-input
                                 name="tanggal"
@@ -317,17 +319,21 @@
                                 </x-slot:leadingIcon>
                             </x-input>
 
-                            <div class="flex justify-end gap-3 border-t border-border-default pt-4">
+                            </div>
+
+                            <footer class="flex justify-end gap-3 border-t border-border-default px-6 py-4">
                                 <x-button variant="ghost" size="sm" class="bg-bg-surface" :href="$closeModalUrl">Batal</x-button>
                                 <x-button type="submit" size="sm">Tutup tanggal</x-button>
-                            </div>
+                            </footer>
                         </form>
-                    @elseif ($modal === 'atur-kuota')
-                        <form action="{{ route('admin.jadwal.settings.grooming.update') }}" method="POST" class="flex flex-col gap-5" data-schedule-settings-form="grooming">
+                    @elseif ($panel === 'atur-kuota')
+                        <form action="{{ route('admin.jadwal.settings.grooming.update') }}" method="POST" class="flex min-h-0 flex-1 flex-col" data-schedule-settings-form="grooming">
                             @csrf
                             @method('PUT')
                             <input type="hidden" name="tab" value="{{ $pageQuery['tab'] }}">
                             <input type="hidden" name="week" value="{{ $pageQuery['week'] }}">
+
+                            <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
 
                             <section class="flex flex-col">
                                 <h3 class="pb-1 {{ $eyebrowClass }}">Kuota</h3>
@@ -413,17 +419,21 @@
                                 </div>
                             </section>
 
-                            <div class="flex justify-end gap-3 border-t border-border-default pt-4">
+                            </div>
+
+                            <footer class="flex justify-end gap-3 border-t border-border-default px-6 py-4">
                                 <x-button variant="ghost" size="sm" class="bg-bg-surface" :href="$closeModalUrl">Batal</x-button>
                                 <x-button type="submit" size="sm">Simpan</x-button>
-                            </div>
+                            </footer>
                         </form>
                     @else
-                        <form action="{{ route('admin.jadwal.settings.pet-hotel.update') }}" method="POST" class="flex flex-col gap-5" data-schedule-settings-form="pet-hotel">
+                        <form action="{{ route('admin.jadwal.settings.pet-hotel.update') }}" method="POST" class="flex min-h-0 flex-1 flex-col" data-schedule-settings-form="pet-hotel">
                             @csrf
                             @method('PUT')
                             <input type="hidden" name="tab" value="{{ $pageQuery['tab'] }}">
                             <input type="hidden" name="week" value="{{ $pageQuery['week'] }}">
+
+                            <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
 
                             <section class="flex flex-col">
                                 <h3 class="pb-1 {{ $eyebrowClass }}">Kapasitas kandang</h3>
@@ -472,13 +482,15 @@
                                 </div>
                             </section>
 
-                            <div class="flex justify-end gap-3 border-t border-border-default pt-4">
+                            </div>
+
+                            <footer class="flex justify-end gap-3 border-t border-border-default px-6 py-4">
                                 <x-button variant="ghost" size="sm" class="bg-bg-surface" :href="$closeModalUrl">Batal</x-button>
                                 <x-button type="submit" size="sm">Simpan</x-button>
-                            </div>
+                            </footer>
                         </form>
                     @endif
-                </div>
+                </section>
             </div>
         @elseif ($modal === 'slot')
             @php
@@ -530,7 +542,7 @@
                     @elseif ($isOutsideHours)
                         <p class="rounded-md bg-bg-subtle px-3 py-2 text-dashboard-label text-text-secondary">
                             {{ $selectedSlot['catatan'] }}. Ubah jam buka lewat
-                            <a href="{{ $pageUrl(['modal' => 'atur-kuota']) }}" class="font-semibold text-text-accent underline">Atur Kuota</a>.
+                            <a href="{{ $pageUrl(['panel' => 'atur-kuota']) }}" class="font-semibold text-text-accent underline">Atur Kuota</a>.
                         </p>
                     @else
                         <form id="slot-form" action="{{ route('admin.jadwal.slot.update') }}" method="POST" class="flex flex-col" data-closure-form="slot">

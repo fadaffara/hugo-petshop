@@ -152,3 +152,24 @@ test('perlu dicek lists proofs to verify, unpaid bookings with deadline, and tod
         ->assertDontSee('GRM-261215-OLD1')
         ->assertDontSee('Semua beres');
 });
+
+test('every link on beranda opens a real admin page, with no placeholder text or dummy notification bell', function () {
+    actingAsBerandaAdmin();
+
+    createBerandaReservation($this->grooming, ['jam' => '09:00', 'status' => Reservation::MENUNGGU_VERIFIKASI]);
+    createBerandaReservation($this->grooming, ['jam' => '10:00', 'status' => Reservation::MENUNGGU_PEMBAYARAN, 'batas_bayar_at' => now()->addHour()]);
+
+    $html = $this->get(route('admin.dashboard'))->assertOk()->getContent();
+
+    preg_match_all('/<a\b[^>]*\bhref="([^"]*)"/', $html, $matches);
+    $links = collect($matches[1])->map(fn (string $href) => html_entity_decode($href))->unique()->values();
+
+    expect($links)->not->toBeEmpty()
+        ->and($links->filter(fn (string $href) => $href === '' || str_starts_with($href, '#'))->all())->toBe([])
+        ->and(strtolower($html))->not->toContain('lorem')
+        ->and(strtolower($html))->not->toContain('ipsum')
+        ->and(strtolower($html))->not->toMatch('/\bbell\b|bell\.svg|lonceng|notifikasi/');
+
+    $links->filter(fn (string $href) => str_starts_with($href, url('/admin')))
+        ->each(fn (string $href) => $this->get($href)->assertOk());
+});

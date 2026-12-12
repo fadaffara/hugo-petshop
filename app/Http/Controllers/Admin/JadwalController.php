@@ -26,9 +26,14 @@ class JadwalController extends Controller
     public const TABS = ['grooming', 'pet-hotel'];
 
     /**
-     * Modal server-side yang bisa dibuka lewat ?modal=.
+     * Popover slot server-side yang dibuka lewat ?modal=slot.
      */
-    public const MODALS = ['atur-kuota', 'atur-kapasitas', 'tutup-tanggal', 'slot'];
+    public const MODALS = ['slot'];
+
+    /**
+     * Panel samping (slide-over) server-side yang dibuka lewat ?panel=, tanpa JavaScript.
+     */
+    public const PANELS = ['tutup-tanggal', 'atur-kuota', 'atur-kapasitas'];
 
     /**
      * Pilihan "Berlaku untuk" pada modal Tutup tanggal, nilainya = schedule_closures.layanan.
@@ -72,6 +77,7 @@ class JadwalController extends Controller
         $weekStart = $this->resolveWeek($request->query('week')) ?? today()->startOfWeek(CarbonInterface::MONDAY);
         $weekEnd = $weekStart->copy()->addDays(6);
         $modal = in_array($request->query('modal'), self::MODALS, true) ? $request->query('modal') : null;
+        $panel = in_array($request->query('panel'), self::PANELS, true) ? $request->query('panel') : null;
 
         $days = collect(range(0, 6))->map(fn (int $offset): CarbonInterface => $weekStart->copy()->addDays($offset));
 
@@ -103,6 +109,7 @@ class JadwalController extends Controller
             ])->all(),
             'rows' => $rows,
             'modal' => $modal === 'slot' && $selectedSlot === null ? null : $modal,
+            'panel' => $panel,
             'selectedSlot' => $selectedSlot,
             'selectedDayClosure' => $selectedSlot === null ? null : $this->fullDayClosureFor($weekClosures, $selectedSlot['tanggal'], $selectedSlot['layanan']),
             'selectedReservations' => $selectedSlot === null ? collect() : $this->reservationsForSlot($selectedSlot),
