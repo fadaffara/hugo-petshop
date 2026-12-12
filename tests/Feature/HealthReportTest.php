@@ -22,12 +22,10 @@ function validHealthReportPayload(Reservation $reservation, array $overrides = [
 {
     return array_replace([
         'reservation_id' => $reservation->id,
-        'nama_groomer' => 'Dimas',
-        'berat_saat_datang' => '3.25',
-        'kondisi_umum' => HealthReport::KONDISI_PERLU_PERHATIAN,
-        'checklist' => ['potong_kuku', 'bersih_telinga', 'sisir_bulu'],
-        'temuan' => 'Ada sedikit ketombe di punggung.',
+        'berat_saat_datang' => '3,25',
+        'checklist' => ['sanitasi_kuku', 'cek_telinga_kutu'],
         'catatan_groomer' => 'Lanjutkan sisir 2x seminggu.',
+        'foto' => [UploadedFile::fake()->image('luna.jpg')],
     ], $overrides);
 }
 
@@ -41,62 +39,49 @@ test('only admins can open the admin Health Report page', function () {
         ->assertForbidden();
 });
 
-test('admin page summarises completed reservations and marks Health Report active without script', function () {
-    Reservation::factory()->selesai()->count(2)->create();
-    HealthReport::factory()->create();
-    Reservation::factory()->create();
+test('admin page lists completed reservations with the unfilled ones first and opens the first one', function () {
+    $sent = HealthReport::factory()->for(Reservation::factory()->selesai()->state(['nama_hewan' => 'Mochi']))->create();
+    $pending = Reservation::factory()->selesai()->create(['nama_hewan' => 'Kiko', 'selesai_at' => now()->subDay()]);
+    Reservation::factory()->create(['nama_hewan' => 'Bruno']);
 
     $response = $this->actingAs($this->admin)
         ->get(route('admin.health-report.index'))
         ->assertOk()
-        ->assertViewHas('summary', ['selesai' => 3, 'belum' => 2, 'sudah' => 1, 'bulan_ini' => 1])
-        ->assertDontSee('<script', false);
+        ->assertSee('Perlu diisi &middot; 1', false)
+        ->assertSeeInOrder(['Kiko · Kucing', 'Belum diisi', 'Mochi · Kucing', 'Terkirim'])
+        ->assertSee('name="reservation_id" value="'.$pending->id.'"', false)
+        ->assertDontSee('Bruno');
 
     expect($response->getContent())->toMatch('/href="'.preg_quote(route('admin.health-report.index'), '/').'"\s+data-state="active"/');
+
+    $this->get(route('admin.health-report.index', ['q' => 'moc']))
+        ->assertSee('Mochi · Kucing')
+        ->assertDontSee('Kiko')
+        ->assertSee(route('admin.health-report.download', $sent), false);
 });
 
-test('status filter shows reservations with or without a report', function () {
-    Reservation::factory()->selesai()->create(['kode_booking' => 'GRM-261216-TODO']);
-    HealthReport::factory()->for(Reservation::factory()->selesai()->state(['kode_booking' => 'GRM-261216-DONE']))->create();
-    Reservation::factory()->create(['kode_booking' => 'GRM-261216-AKTF']);
+test('the form asks only for the fields in the design and the checklist that fits the service', function () {
+    $grooming = Reservation::factory()->selesai()->create(['berat_kg' => 4.2]);
+    $hotel = Reservation::factory()->selesai()->create(['jenis_layanan' => Reservation::LAYANAN_PET_HOTEL]);
 
-    $this->actingAs($this->admin)
-        ->get(route('admin.health-report.index', ['status' => 'belum']))
-        ->assertSee('GRM-261216-TODO')
-        ->assertDontSee('GRM-261216-DONE')
-        ->assertDontSee('GRM-261216-AKTF');
-
-    $this->actingAs($this->admin)
-        ->get(route('admin.health-report.index', ['status' => 'sudah']))
-        ->assertSee('GRM-261216-DONE')
-        ->assertDontSee('GRM-261216-TODO');
-});
-
-test('fill modal offers every Health Report Card field for a completed reservation without a report', function () {
-    $pending = Reservation::factory()->selesai()->create(['berat_kg' => 4.2]);
-    $reported = HealthReport::factory()->create()->reservation;
-    $active = Reservation::factory()->create();
-
-    $this->actingAs($this->admin)
-        ->get(route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $pending->id]))
+    $response = $this->actingAs($this->admin)
+        ->get(route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $grooming->id]))
         ->assertOk()
-        ->assertSee('data-modal="isi"', false)
-        ->assertSee('name="reservation_id" value="'.$pending->id.'"', false)
-        ->assertSee('name="nama_groomer"', false)
-        ->assertSee('name="berat_saat_datang" type="number" step="0.01" min="0.1" max="99.99" inputmode="decimal" value="4.2"', false)
-        ->assertSee('name="kondisi_umum"', false)
-        ->assertSee('name="checklist[]" value="mandi"', false)
-        ->assertSee('name="checklist[]" value="sisir_bulu"', false)
-        ->assertSee('name="temuan"', false)
-        ->assertSee('name="foto[]" type="file" multiple', false)
-        ->assertSee('name="catatan_groomer"', false);
+        ->assertSee('aria-label="Berat saat datang (kg)" value="4,2"', false)
+        ->assertSee('name="checklist[]" value="mandi_aromaterapi"', false)
+        ->assertDontSee('value="nafsu_makan"', false);
 
-    foreach ([$reported, $active] as $reservation) {
-        $this->actingAs($this->admin)
-            ->get(route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $reservation->id]))
-            ->assertOk()
-            ->assertDontSee('data-modal="isi"', false);
+    foreach (['foto[]', 'catatan_groomer'] as $field) {
+        $response->assertSee('name="'.$field.'"', false);
     }
+
+    foreach (['nama_groomer', 'kondisi_umum', 'temuan', 'pelunasan'] as $field) {
+        $response->assertDontSee('name="'.$field.'"', false);
+    }
+
+    $this->get(route('admin.health-report.index', ['reservation_id' => $hotel->id]))
+        ->assertSee('name="checklist[]" value="nafsu_makan"', false)
+        ->assertDontSee('value="mandi_aromaterapi"', false);
 });
 
 test('admin stores a report with up to four photos, copying pet and owner from the reservation', function () {
@@ -121,7 +106,7 @@ test('admin stores a report with up to four photos, copying pet and owner from t
                 UploadedFile::fake()->image('4.jpg'),
             ],
         ]))
-        ->assertRedirect(route('admin.health-report.index', ['modal' => 'lihat', 'reservation_id' => $reservation->id]))
+        ->assertRedirect(route('admin.health-report.index', ['reservation_id' => $reservation->id]))
         ->assertSessionHas('success');
 
     $report = $reservation->healthReport()->sole();
@@ -130,11 +115,11 @@ test('admin stores a report with up to four photos, copying pet and owner from t
         ->toBe([
             'pet_id' => $pet->id,
             'user_id' => $this->customer->id,
-            'nama_groomer' => 'Dimas',
+            'nama_groomer' => 'Julio Adinugroho',
             'berat_saat_datang' => 3.25,
-            'kondisi_umum' => 'perlu_perhatian',
-            'checklist_perawatan' => ['potong_kuku', 'bersih_telinga', 'sisir_bulu'],
-            'temuan' => 'Ada sedikit ketombe di punggung.',
+            'kondisi_umum' => null,
+            'checklist_perawatan' => ['cek_telinga_kutu', 'sanitasi_kuku'],
+            'temuan' => null,
             'catatan_groomer' => 'Lanjutkan sisir 2x seminggu.',
             'dibuat_oleh' => 'Julio Adinugroho',
         ])
@@ -146,13 +131,19 @@ test('admin stores a report with up to four photos, copying pet and owner from t
     }
 
     $this->actingAs($this->admin)
-        ->get(route('admin.health-report.index', ['modal' => 'lihat', 'reservation_id' => $reservation->id]))
-        ->assertSee('data-modal="lihat"', false)
-        ->assertSee('data-health-report-card', false)
-        ->assertSeeInOrder(['Dimas', '3,25 kg', 'Perlu perhatian', 'Ada sedikit ketombe di punggung.', 'Foto (4)', 'Lanjutkan sisir 2x seminggu.']);
+        ->get(route('admin.health-report.index', ['reservation_id' => $reservation->id]))
+        ->assertSee('Lanjutkan sisir 2x seminggu.')
+        ->assertSee('Unduh PNG')
+        ->assertDontSee('value="kirim"', false);
+
+    $this->actingAs($this->customer)
+        ->get(route('riwayat.show', $reservation))
+        ->assertSeeInOrder(['Julio Adinugroho', '3,25 kg', 'Cek telinga &amp; kutu', 'Foto (4)', 'Lanjutkan sisir 2x seminggu.'], false)
+        ->assertDontSee('Kondisi umum')
+        ->assertDontSee('Tidak ada temuan');
 });
 
-test('storing a report validates groomer, condition, checklist, weight, and note', function () {
+test('storing a report validates checklist, weight, note, and photo', function () {
     $reservation = Reservation::factory()->selesai()->create();
     $modalUrl = route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $reservation->id]);
 
@@ -160,17 +151,15 @@ test('storing a report validates groomer, condition, checklist, weight, and note
         ->from($modalUrl)
         ->post(route('admin.health-report.store'), [
             'reservation_id' => $reservation->id,
-            'kondisi_umum' => 'sakit',
             'berat_saat_datang' => 'berat',
             'checklist' => ['pijat'],
         ])
         ->assertRedirect($modalUrl)
         ->assertSessionHasErrors([
-            'nama_groomer' => 'Tulis nama groomer yang menangani.',
-            'kondisi_umum' => 'Pilihan kondisi umum tidak valid.',
             'berat_saat_datang' => 'Berat saat datang harus berupa angka.',
-            'checklist.0' => 'Item checklist perawatan tidak valid.',
-            'catatan_groomer' => 'Tulis catatan groomer untuk pemilik.',
+            'checklist.0' => 'Item checklist tidak valid.',
+            'catatan_groomer' => 'Tulis catatan untuk pemilik.',
+            'foto' => 'Unggah minimal 1 foto sebelum card dikirim.',
         ]);
 
     expect(HealthReport::query()->count())->toBe(0);
@@ -204,12 +193,92 @@ test('a report cannot be stored for an unfinished reservation or twice', functio
     expect(HealthReport::query()->count())->toBe(1);
 });
 
-test('admin report detail route opens the view modal', function () {
+test('admin report detail route opens the report on the list page', function () {
     $report = HealthReport::factory()->create();
 
     $this->actingAs($this->admin)
         ->get(route('admin.health-report.show', $report))
-        ->assertRedirect(route('admin.health-report.index', ['modal' => 'lihat', 'reservation_id' => $report->reservation_id]));
+        ->assertRedirect(route('admin.health-report.index', ['reservation_id' => $report->reservation_id]));
+});
+
+test('a draft stays hidden from the customer until it is sent', function () {
+    Storage::fake('public');
+    $this->travelTo(now()->startOfSecond());
+    $reservation = Reservation::factory()->for($this->customer)->selesai()->create(['nama_hewan' => 'Luna']);
+
+    $this->actingAs($this->admin)
+        ->followingRedirects()
+        ->post(route('admin.health-report.store'), validHealthReportPayload($reservation, ['aksi' => 'pratinjau', 'catatan_groomer' => 'Luna kooperatif.']))
+        ->assertOk()
+        ->assertSee('data-modal="pratinjau"', false)
+        ->assertSee('Luna kooperatif.');
+
+    $draft = $reservation->healthReportWithDraft()->sole();
+    expect($draft->is_draft)->toBeTrue()->and($reservation->healthReport()->exists())->toBeFalse();
+    $this->get(route('admin.health-report.download', $draft->id))->assertOk();
+
+    $this->actingAs($this->customer)->get(route('riwayat.show', $reservation))->assertDontSee('Luna kooperatif.');
+    $this->get(route('health-report.show', $draft->id))->assertNotFound();
+    $this->get(route('dashboard'))->assertSee('Belum ada rapor perawatan');
+
+    $this->travel(2)->hours();
+    $this->actingAs($this->admin)
+        ->patch(route('admin.health-report.kirim', $reservation))
+        ->assertRedirect(route('admin.health-report.index', ['reservation_id' => $reservation->id]));
+
+    expect($reservation->healthReport()->sole()->created_at->equalTo(now()))->toBeTrue();
+
+    $this->actingAs($this->customer)
+        ->get(route('riwayat.show', $reservation))
+        ->assertSee('Layanan selesai, Health Report sudah tersedia')
+        ->assertSee('Luna kooperatif.');
+    $this->get(route('dashboard'))->assertSee('Luna · '.now()->locale('id')->translatedFormat('j M Y'));
+});
+
+test('an incomplete draft can be saved but not sent', function () {
+    $reservation = Reservation::factory()->selesai()->create();
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.health-report.store'), ['reservation_id' => $reservation->id, 'aksi' => 'draf'])
+        ->assertSessionHasNoErrors();
+
+    $this->patch(route('admin.health-report.kirim', $reservation))
+        ->assertRedirect(route('admin.health-report.index', ['reservation_id' => $reservation->id]))
+        ->assertSessionHasErrors(['catatan_groomer', 'foto']);
+
+    expect($reservation->healthReport()->exists())->toBeFalse();
+});
+
+test('photos of a draft can be replaced without exceeding four', function () {
+    Storage::fake('public');
+    $reservation = Reservation::factory()->selesai()->create();
+    $photos = fn (int $count) => array_map(fn (int $i) => UploadedFile::fake()->image("{$i}.jpg"), range(1, $count));
+    $saveDraft = fn (array $input) => $this->actingAs($this->admin)
+        ->post(route('admin.health-report.store'), validHealthReportPayload($reservation, ['aksi' => 'draf', ...$input]));
+
+    $saveDraft(['foto' => $photos(3)])->assertSessionHasNoErrors();
+    [$removed, $second, $third] = $reservation->healthReportWithDraft()->sole()->foto_paths;
+
+    $saveDraft(['foto' => $photos(2)])->assertSessionHasErrors(['foto' => 'Unggah maksimal 4 foto.']);
+    $saveDraft(['foto' => $photos(2), 'hapus_foto' => [$removed]])->assertSessionDoesntHaveErrors();
+
+    expect($reservation->healthReportWithDraft()->sole()->foto_paths)->toHaveCount(4)->toContain($second, $third)->not->toContain($removed);
+    Storage::disk('public')->assertMissing(str($removed)->after('storage/')->toString());
+});
+
+test('only admins can download the report card', function () {
+    $report = HealthReport::factory()
+        ->for(Reservation::factory()->for($this->customer)->selesai()->state(['nama_hewan' => 'Luna']))
+        ->create();
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.health-report.download', $report))
+        ->assertOk()
+        ->assertHeader('Content-Disposition', 'attachment; filename="health-report-luna-'.strtolower($report->nomor()).'.html"')
+        ->assertSee('data-healthy-report-card', false)
+        ->assertSee($report->nomorCard());
+
+    $this->actingAs($this->customer)->get(route('admin.health-report.download', $report))->assertForbidden();
 });
 
 // --- Pelanggan ----------------------------------------------------------------
