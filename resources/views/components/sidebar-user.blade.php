@@ -33,7 +33,7 @@
 @endphp
 
 <aside {{ $attributes->class(['sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-surface px-4 py-5']) }}>
-    <div class="flex shrink-0 items-center gap-3 overflow-hidden px-2 pb-5 pt-1">
+    <a href="{{ url('/') }}" title="Ke halaman depan Hugo Petshop" class="mb-4 flex shrink-0 items-center gap-3 overflow-hidden rounded-md px-2 py-1 transition-colors hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-border-strong">
         <span class="relative size-9 shrink-0 overflow-hidden rounded-pill bg-action-primary">
             <img
                 src="{{ asset('images/design-system/logo.jpg') }}"
@@ -45,7 +45,7 @@
             <span class="text-dashboard-section-title font-semibold leading-[1.35] text-text-primary">Hugo Petshop</span>
             <span class="text-dashboard-label font-medium leading-[1.4] text-text-tertiary">Akun pelanggan</span>
         </span>
-    </div>
+    </a>
 
     @foreach ($items as $item)
         <x-sidebar-item

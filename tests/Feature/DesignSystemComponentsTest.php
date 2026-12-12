@@ -64,6 +64,17 @@ test('sidebar variants render selected items and profile details', function () {
         ->assertSee('clock.svg');
 });
 
+test('sidebar brand links to the landing page', function (string $sidebar) {
+    // Sidebar admin menghitung badge Reservasi dari tabel reservations.
+    $this->artisan('migrate');
+
+    $this->blade($sidebar)
+        ->assertSeeInOrder(['<a href="'.url('/').'"', 'Hugo Petshop', '</a>'], false);
+})->with([
+    'admin' => '<x-sidebar-admin />',
+    'customer' => '<x-sidebar-user />',
+]);
+
 test('admin topbar renders its date without a notification bell', function () {
     $this->blade('<x-admin-topbar date="Selasa, 17 November 2026" />')
         ->assertSee('Selasa, 17 November 2026')
