@@ -45,25 +45,27 @@ Route::get('/', function () {
     ]);
 });
 
-// Modul Paket & Harga (Yusuf)
-Route::get('/admin/paket', [PaketController::class, 'index'])
-    ->name('admin.paket.index');
-Route::get('/admin/paket/create', [PaketController::class, 'create'])
-    ->name('admin.paket.create');
-Route::post('/admin/paket', [PaketController::class, 'store'])
-    ->name('admin.paket.store');
-Route::get('/admin/paket/{paket}/edit', [PaketController::class, 'edit'])
-    ->name('admin.paket.edit');
-Route::put('/admin/paket/{paket}', [PaketController::class, 'update'])
-    ->name('admin.paket.update');
-Route::patch('/admin/paket/{paket}/toggle', [PaketController::class, 'toggle'])
-    ->name('admin.paket.toggle');
-Route::delete('/admin/paket/{paket}', [PaketController::class, 'destroy'])
-    ->name('admin.paket.destroy');
+Route::middleware(['auth', 'role:admin'])->group(function () {
+    // Modul Paket & Harga (Yusuf)
+    Route::get('/admin/paket', [PaketController::class, 'index'])
+        ->name('admin.paket.index');
+    Route::get('/admin/paket/create', [PaketController::class, 'create'])
+        ->name('admin.paket.create');
+    Route::post('/admin/paket', [PaketController::class, 'store'])
+        ->name('admin.paket.store');
+    Route::get('/admin/paket/{paket}/edit', [PaketController::class, 'edit'])
+        ->name('admin.paket.edit');
+    Route::put('/admin/paket/{paket}', [PaketController::class, 'update'])
+        ->name('admin.paket.update');
+    Route::patch('/admin/paket/{paket}/toggle', [PaketController::class, 'toggle'])
+        ->name('admin.paket.toggle');
+    Route::delete('/admin/paket/{paket}', [PaketController::class, 'destroy'])
+        ->name('admin.paket.destroy');
 
-// Modul Data Pelanggan Admin (Yusuf)
-Route::get('/admin/pelanggan', [PelangganController::class, 'index'])
-    ->name('admin.pelanggan.index');
+    // Modul Data Pelanggan Admin (Yusuf)
+    Route::get('/admin/pelanggan', [PelangganController::class, 'index'])
+        ->name('admin.pelanggan.index');
+});
 
 // Modul Akun, Anabul & Paket (Yusuf)
 Route::middleware('guest')->group(function () {
