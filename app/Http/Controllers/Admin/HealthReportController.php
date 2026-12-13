@@ -180,8 +180,8 @@ class HealthReportController extends Controller
     }
 
     /**
-     * Isi card, termasuk yang masih draf, dengan gambar disematkan. Tombol "Unduh PNG" mengubahnya
-     * jadi gambar di browser; tanpa JavaScript, berkas HTML ini yang terunduh.
+     * Isi card, termasuk yang masih draf, dengan gambar disematkan. Tombol "Unduh PDF" mengubahnya
+     * jadi PDF di browser; tanpa JavaScript, berkas HTML ini yang terunduh.
      */
     public function download(int $healthReport): Response
     {

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Models\HealthReport;
 use App\Models\Reservation;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
@@ -48,14 +47,17 @@ class HealthReportController extends Controller
     }
 
     /**
-     * Unduh Health Report Card sebagai PDF (tombol "Unduh PDF" di Figma).
+     * Healthy Report Card yang sama dengan unduhan admin, gambar disematkan. Tombol "Unduh PDF"
+     * mengubahnya jadi PDF di browser; tanpa JavaScript, berkas HTML ini yang terunduh.
      */
     public function download(HealthReport $healthReport): Response
     {
         $report = $this->ownedReport($healthReport);
-        $fileName = Str::slug('health-report-'.($report->reservation?->nama_hewan ?? 'anabul').'-'.$report->nomor()).'.pdf';
+        $fileName = Str::slug('health-report-'.($report->reservation?->nama_hewan ?? 'anabul').'-'.$report->nomor()).'.html';
 
-        return Pdf::loadView('user.health-report.pdf', ['report' => $report])->download($fileName);
+        return response()
+            ->view('admin.health-report.card', ['report' => $report])
+            ->header('Content-Disposition', 'attachment; filename="'.$fileName.'"');
     }
 
     private function ownedReport(HealthReport $healthReport): HealthReport

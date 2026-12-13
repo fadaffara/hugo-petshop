@@ -16,7 +16,7 @@
     $isSent = $report !== null && ! $report->is_draft;
     $isHotel = $selected?->isPetHotel() ?? false;
     $leavesToday = fn (Reservation $reservation) => $reservation->isPetHotel() && $reservation->tanggal_checkout?->isToday();
-    $pngName = $report ? Str::slug('health-report-'.$selected->nama_hewan.'-'.$report->nomor()).'.png' : null;
+    $pdfName = $report ? Str::slug('health-report-'.$selected->nama_hewan.'-'.$report->nomor()).'.pdf' : null;
     $panelClass = 'rounded-lg border border-border-default bg-bg-surface p-5';
 @endphp
 <!DOCTYPE html>
@@ -170,8 +170,8 @@
                     </div>
 
                     <div class="mt-4 flex flex-wrap justify-center gap-2">
-                        <x-button variant="ghost" size="md" :href="route('admin.health-report.download', $report->id)" data-download-png="{{ $pngName }}">
-                            Unduh PNG
+                        <x-button variant="ghost" size="md" :href="route('admin.health-report.download', $report->id)" data-download-pdf="{{ $pdfName }}">
+                            Unduh PDF
                             <x-slot:icon>@include('admin.health-report._icon', ['name' => 'unduh'])</x-slot:icon>
                         </x-button>
                         @if ($isSent)
@@ -190,5 +190,6 @@
         @endif
 
         @include('admin.health-report._script')
+        @include('admin.health-report._download-pdf')
     </body>
 </html>

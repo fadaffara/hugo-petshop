@@ -1,6 +1,6 @@
 {{--
     Isi rapor di panel kanan. Rapor yang sudah dikirim memakai susunan yang sama, tapi terkunci.
-    Variabel dari index: $selected, $report, $isSent, $isHotel, $petLabel, $selectUrl, $date, $pngName, $checklistOptions.
+    Variabel dari index: $selected, $report, $isSent, $isHotel, $petLabel, $selectUrl, $date, $pdfName, $checklistOptions.
 --}}
 @use('App\Models\HealthReport')
 @php
@@ -122,8 +122,8 @@
         </p>
         <div class="flex flex-wrap gap-2">
             @if ($isSent)
-                <x-button variant="ghost" size="sm" :href="route('admin.health-report.download', $report->id)" data-download-png="{{ $pngName }}">
-                    Unduh PNG
+                <x-button variant="ghost" size="sm" :href="route('admin.health-report.download', $report->id)" data-download-pdf="{{ $pdfName }}">
+                    Unduh PDF
                     <x-slot:icon>@include('admin.health-report._icon', ['name' => 'unduh'])</x-slot:icon>
                 </x-button>
                 <x-button variant="secondary" size="sm" :href="$selectUrl($selected, ['modal' => 'pratinjau'])">

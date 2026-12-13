@@ -449,5 +449,9 @@
             </div>
         </main>
     </div>
+
+    @if ($status === Reservation::SELESAI && $report)
+        @include('admin.health-report._download-pdf')
+    @endif
 </body>
 </html>

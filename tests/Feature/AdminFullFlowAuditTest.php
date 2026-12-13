@@ -264,8 +264,9 @@ test('a draft stays private until sent, then reaches the customer history, dashb
 
     $this->get(route('health-report.download', $report))
         ->assertOk()
-        ->assertHeader('Content-Type', 'application/pdf')
-        ->assertHeader('Content-Disposition', 'attachment; filename=health-report-luna-'.strtolower($report->nomor()).'.pdf');
+        ->assertHeader('Content-Disposition', 'attachment; filename="health-report-luna-'.strtolower($report->nomor()).'.html"')
+        ->assertSee('Luna tenang selama grooming.')
+        ->assertSee('data:image/', false);
 
     $this->actingAs($this->admin)
         ->get(route('admin.health-report.download', $report->id))

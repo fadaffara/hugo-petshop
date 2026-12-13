@@ -133,7 +133,7 @@ test('admin stores a report with up to four photos, copying pet and owner from t
     $this->actingAs($this->admin)
         ->get(route('admin.health-report.index', ['reservation_id' => $reservation->id]))
         ->assertSee('Lanjutkan sisir 2x seminggu.')
-        ->assertSee('Unduh PNG')
+        ->assertSee('Unduh PDF')
         ->assertDontSee('value="kirim"', false);
 
     $this->actingAs($this->customer)
@@ -299,22 +299,21 @@ test('customers get a printable Health Report Card without script', function () 
         ->assertDontSee('<script', false);
 });
 
-test('customers can download their Health Report Card as a PDF file', function () {
+test('customers download the same Healthy Report Card as admin, turned into a PDF in the browser', function () {
     $report = HealthReport::factory()
         ->for(Reservation::factory()->for($this->customer)->selesai()->state(['nama_hewan' => 'Luna']))
         ->create();
 
-    $response = $this->actingAs($this->customer)
+    $this->actingAs($this->customer)
         ->get(route('health-report.download', $report))
         ->assertOk()
-        ->assertHeader('Content-Type', 'application/pdf')
-        ->assertHeader('Content-Disposition', 'attachment; filename=health-report-luna-'.strtolower($report->nomor()).'.pdf');
-
-    expect($response->getContent())->toStartWith('%PDF');
-
-    $this->view('user.health-report.pdf', ['report' => $report->load(['reservation.service', 'pet'])])
-        ->assertSeeInOrder(['Luna', 'Grooming'])
+        ->assertHeader('Content-Disposition', 'attachment; filename="health-report-luna-'.strtolower($report->nomor()).'.html"')
+        ->assertSee('data-healthy-report-card', false)
         ->assertSee($report->catatan_groomer);
+
+    $this->get(route('riwayat.show', $report->reservation_id))
+        ->assertSee('data-download-pdf="health-report-luna-'.strtolower($report->nomor()).'.pdf"', false)
+        ->assertSee('Unduh PDF');
 });
 
 test('customers cannot open or download another customer report', function () {
