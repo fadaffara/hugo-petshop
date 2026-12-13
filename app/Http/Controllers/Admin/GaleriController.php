@@ -23,16 +23,9 @@ class GaleriController extends Controller
 
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
-                'data' => $allGalleries->map(fn (Gallery $gallery) => [
-                    'id' => $gallery->id,
-                    'title' => $gallery->title,
-                    'category' => $gallery->category,
-                    'categoryLabel' => $gallery->category_label,
-                    'imageUrl' => asset($gallery->image),
-                    'alt' => $gallery->alt ?? $gallery->title,
-                    'visible' => $gallery->visible,
-                    'sort_order' => $gallery->sort_order,
-                ]),
+                'status' => 'success',
+                'message' => 'Daftar galeri fasilitas berhasil diambil.',
+                'data' => $allGalleries->map(fn (Gallery $gallery) => $this->apiPayload($gallery)),
             ]);
         }
 
@@ -45,6 +38,18 @@ class GaleriController extends Controller
             'galleries' => $galleries,
             'allGalleries' => $allGalleries,
             'selectedCategory' => $selectedCategory,
+        ]);
+    }
+
+    /**
+     * Detail satu foto galeri fasilitas (REST API GET).
+     */
+    public function show(Gallery $gallery): JsonResponse
+    {
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Detail galeri fasilitas berhasil diambil.',
+            'data' => $this->apiPayload($gallery),
         ]);
     }
 
@@ -77,7 +82,7 @@ class GaleriController extends Controller
         foreach ($photos as $index => $file) {
             if ($baseTitle !== '') {
                 $title = count($photos) > 1
-                    ? "{$baseTitle} (" . ($index + 1) . ')'
+                    ? "{$baseTitle} (".($index + 1).')'
                     : $baseTitle;
             } else {
                 $rawName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
@@ -90,7 +95,7 @@ class GaleriController extends Controller
             Gallery::create([
                 'title' => $title,
                 'category' => $validated['category'],
-                'image' => 'storage/' . $storedPath,
+                'image' => 'storage/'.$storedPath,
                 'alt' => $title,
                 'visible' => $visible,
                 'sort_order' => $nextSortOrder + $index,
@@ -133,7 +138,7 @@ class GaleriController extends Controller
         if ($request->hasFile('photo')) {
             $this->deleteStoredFile($gallery->image);
             $storedPath = $request->file('photo')->store('galleries', 'public');
-            $gallery->image = 'storage/' . $storedPath;
+            $gallery->image = 'storage/'.$storedPath;
         }
 
         $gallery->title = $validated['title'];
@@ -197,5 +202,22 @@ class GaleriController extends Controller
         if (str_starts_with($imagePath, 'storage/')) {
             Storage::disk('public')->delete(Str::after($imagePath, 'storage/'));
         }
+    }
+
+    /**
+     * @return array{id: int, title: string, category: string, categoryLabel: string, imageUrl: string, alt: string, visible: bool, sort_order: int}
+     */
+    private function apiPayload(Gallery $gallery): array
+    {
+        return [
+            'id' => $gallery->id,
+            'title' => $gallery->title,
+            'category' => $gallery->category,
+            'categoryLabel' => $gallery->category_label,
+            'imageUrl' => asset($gallery->image),
+            'alt' => $gallery->alt ?? $gallery->title,
+            'visible' => (bool) $gallery->visible,
+            'sort_order' => (int) $gallery->sort_order,
+        ];
     }
 }

@@ -35,6 +35,8 @@ class JadwalApiController extends Controller
             ->get();
 
         return response()->json([
+            'status' => 'success',
+            'message' => 'Jadwal & kuota operasional berhasil diambil.',
             'data' => [
                 'pengaturan' => $this->settingPayload($setting),
                 'layanan' => $services->map(fn (Service $service): array => [
@@ -46,18 +48,20 @@ class JadwalApiController extends Controller
                     'durasi' => $service->duration_note,
                     'fitur' => $service->features ?? [],
                 ])->values(),
-                'penutupan' => $closures->map(fn (ScheduleClosure $closure): array => [
-                    'id' => $closure->id,
-                    'tanggal' => $closure->tanggal->toDateString(),
-                    'layanan' => $closure->layanan,
-                    'jam' => ScheduleSetting::toHourMinute($closure->jam),
-                    'jenis_hewan' => $closure->jenis_hewan,
-                    'tutup' => $closure->tutup,
-                    'tutup_tanggal' => $closure->isTutupTanggal(),
-                    'kuota' => $closure->kuota,
-                    'alasan' => $closure->alasan,
-                ])->values(),
+                'penutupan' => $closures->map(fn (ScheduleClosure $closure): array => $this->closurePayload($closure))->values(),
             ],
+        ]);
+    }
+
+    /**
+     * Detail satu penutupan / perubahan kuota (tanggal tutup toko, jam ditutup, atau kuota khusus).
+     */
+    public function show(ScheduleClosure $closure): JsonResponse
+    {
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Detail penutupan jadwal berhasil diambil.',
+            'data' => $this->closurePayload($closure),
         ]);
     }
 
@@ -77,6 +81,8 @@ class JadwalApiController extends Controller
         $availability = ScheduleSetting::current()->groomingAvailability($date);
 
         return response()->json([
+            'status' => 'success',
+            'message' => 'Slot grooming berhasil diambil.',
             'data' => [
                 'tanggal' => $date->toDateString(),
                 'tutup' => $availability['tutup'],
@@ -88,12 +94,31 @@ class JadwalApiController extends Controller
     }
 
     /**
+     * @return array{id: int, tanggal: string, layanan: string, jam: ?string, jenis_hewan: ?string, tutup: bool, tutup_tanggal: bool, kuota: ?int, alasan: ?string}
+     */
+    private function closurePayload(ScheduleClosure $closure): array
+    {
+        return [
+            'id' => $closure->id,
+            'tanggal' => $closure->tanggal->toDateString(),
+            'layanan' => $closure->layanan,
+            'jam' => ScheduleSetting::toHourMinute($closure->jam),
+            'jenis_hewan' => $closure->jenis_hewan,
+            'tutup' => (bool) $closure->tutup,
+            'tutup_tanggal' => $closure->isTutupTanggal(),
+            'kuota' => $closure->kuota,
+            'alasan' => $closure->alasan,
+        ];
+    }
+
+    /**
      * @return array{
      *     kuota_grooming_per_jam: int,
      *     durasi_slot_menit: int,
      *     jam_buka: list<array{hari: string, buka: bool, mulai: string, selesai: string}>,
      *     istirahat: array{mulai: ?string, selesai: ?string},
-     *     slot_terakhir: array{senin_sabtu: ?string, minggu: ?string}
+     *     slot_terakhir: array{senin_sabtu: ?string, minggu: ?string},
+     *     pet_hotel: array{kapasitas_kucing: int, kapasitas_anjing: int, checkin_mulai: ?string, checkout_batas: ?string}
      * }
      */
     private function settingPayload(ScheduleSetting $setting): array
@@ -122,6 +147,12 @@ class JadwalApiController extends Controller
             'slot_terakhir' => [
                 'senin_sabtu' => ScheduleSetting::toHourMinute($setting->last_slot_weekday),
                 'minggu' => ScheduleSetting::toHourMinute($setting->last_slot_sunday),
+            ],
+            'pet_hotel' => [
+                'kapasitas_kucing' => (int) $setting->kapasitas_kucing,
+                'kapasitas_anjing' => (int) $setting->kapasitas_anjing,
+                'checkin_mulai' => ScheduleSetting::toHourMinute($setting->checkin_mulai),
+                'checkout_batas' => ScheduleSetting::toHourMinute($setting->checkout_batas),
             ],
         ];
     }

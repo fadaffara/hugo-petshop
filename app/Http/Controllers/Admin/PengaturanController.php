@@ -21,6 +21,8 @@ class PengaturanController extends Controller
 
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
+                'status' => 'success',
+                'message' => 'Profil toko & pengaturan pembayaran berhasil diambil.',
                 'data' => $setting,
             ]);
         }

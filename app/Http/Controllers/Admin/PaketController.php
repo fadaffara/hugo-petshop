@@ -61,7 +61,7 @@ class PaketController extends Controller
             }
 
             $path = $request->file('photo_path')->store('services', 'public');
-            $validated['photo_path'] = 'storage/' . $path;
+            $validated['photo_path'] = 'storage/'.$path;
         }
 
         return $validated;
@@ -73,6 +73,7 @@ class PaketController extends Controller
 
         if ($this->isApiRequest($request)) {
             return response()->json([
+                'status' => 'success',
                 'success' => true,
                 'message' => 'Daftar paket layanan berhasil diambil.',
                 'data' => $services,
@@ -121,12 +122,13 @@ class PaketController extends Controller
 
         return redirect()
             ->route('admin.paket.index')
-            ->with('success', 'Paket "' . $service->name . '" berhasil ditambahkan.');
+            ->with('success', 'Paket "'.$service->name.'" berhasil ditambahkan.');
     }
 
     public function show(Service $paket): JsonResponse
     {
         return response()->json([
+            'status' => 'success',
             'success' => true,
             'message' => 'Detail paket layanan berhasil diambil.',
             'data' => $paket,
@@ -172,7 +174,7 @@ class PaketController extends Controller
 
         return redirect()
             ->route('admin.paket.index')
-            ->with('success', 'Paket "' . $paket->name . '" berhasil diperbarui.');
+            ->with('success', 'Paket "'.$paket->name.'" berhasil diperbarui.');
     }
 
     public function toggle(Request $request, Service $paket): RedirectResponse|JsonResponse
@@ -185,14 +187,14 @@ class PaketController extends Controller
         if ($this->isApiRequest($request)) {
             return response()->json([
                 'success' => true,
-                'message' => 'Paket "' . $paket->name . '" berhasil ' . $statusLabel . '.',
+                'message' => 'Paket "'.$paket->name.'" berhasil '.$statusLabel.'.',
                 'data' => $paket->fresh(),
             ]);
         }
 
         return redirect()
             ->route('admin.paket.index')
-            ->with('success', 'Paket "' . $paket->name . '" berhasil ' . $statusLabel . '.');
+            ->with('success', 'Paket "'.$paket->name.'" berhasil '.$statusLabel.'.');
     }
 
     public function destroy(Request $request, Service $paket): RedirectResponse|JsonResponse
@@ -214,6 +216,6 @@ class PaketController extends Controller
 
         return redirect()
             ->route('admin.paket.index')
-            ->with('success', 'Paket "' . $serviceName . '" berhasil dihapus.');
+            ->with('success', 'Paket "'.$serviceName.'" berhasil dihapus.');
     }
 }

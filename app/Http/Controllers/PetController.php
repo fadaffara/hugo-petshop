@@ -112,6 +112,7 @@ class PetController extends Controller
 
         if ($this->isApiRequest($request)) {
             return response()->json([
+                'status' => 'success',
                 'success' => true,
                 'message' => 'Daftar data anabul berhasil diambil.',
                 'data' => $pets,
@@ -167,6 +168,7 @@ class PetController extends Controller
         $this->authorizeOwner($request, $pet);
 
         return response()->json([
+            'status' => 'success',
             'success' => true,
             'message' => 'Detail data anabul berhasil diambil.',
             'data' => $pet,
