@@ -447,7 +447,8 @@ class ReservasiController extends Controller
     }
 
     /**
-     * Tandai layanan reservasi yang disetujui sudah selesai, lalu buka form Health Report-nya.
+     * Tandai layanan reservasi yang disetujui sudah selesai sekaligus lunas (sisa bayar dilunasi di toko),
+     * lalu buka form Health Report-nya. Sesuai Figma, satu tombol "Tandai selesai & isi report" untuk ketiganya.
      * Baru bisa mulai hari layanannya (Pet Hotel: mulai tanggal check-in, karena bisa dijemput lebih awal).
      */
     public function selesai(Reservation $reservation): RedirectResponse
@@ -463,6 +464,8 @@ class ReservasiController extends Controller
         $reservation->update([
             'status' => Reservation::SELESAI,
             'selesai_at' => now(),
+            'is_lunas' => true,
+            'lunas_at' => now(),
         ]);
 
         return redirect()

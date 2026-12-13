@@ -633,7 +633,7 @@ test('drawer shows the actions that fit each status and opens their modals', fun
     'approved' => [Reservation::DISETUJUI, 'batal', ['Batalkan', 'DP dikembalikan', 'DP hangus', 'Permintaan pelanggan']],
 ]);
 
-test('finishing an approved reservation records the time and opens its health report form', function () {
+test('finishing an approved reservation records the time, marks it paid off, and opens its health report form', function () {
     $reservation = storedReservation(groomingPackage(), '2026-12-14', Reservation::DISETUJUI);
 
     $this->actingAs(reservasiAdmin())
@@ -646,7 +646,9 @@ test('finishing an approved reservation records the time and opens its health re
     $reservation->refresh();
 
     expect($reservation->status)->toBe(Reservation::SELESAI)
-        ->and($reservation->selesai_at->equalTo(now()))->toBeTrue();
+        ->and($reservation->selesai_at->equalTo(now()))->toBeTrue()
+        ->and($reservation->is_lunas)->toBeTrue()
+        ->and($reservation->lunas_at->equalTo(now()))->toBeTrue();
 });
 
 test('a reservation cannot be finished before its service day', function () {
