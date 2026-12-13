@@ -80,7 +80,7 @@ class RekapController extends Controller
     private function rows(Collection $reservations): array
     {
         return $reservations->map(fn (Reservation $reservation): array => [
-            '#'.str_pad((string) $reservation->id, 4, '0', STR_PAD_LEFT),
+            $reservation->nomorTampil(),
             $this->schedule($reservation),
             (string) $reservation->nama_pemilik,
             (string) $reservation->no_hp_pemilik,

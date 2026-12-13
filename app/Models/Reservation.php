@@ -262,6 +262,15 @@ class Reservation extends Model
         return $code;
     }
 
+    /**
+     * Nomor reservasi yang tampil di admin, sama dengan di Riwayat pelanggan: kode booking
+     * (mis. "#GRM-261215-7K3Q"). Data lama tanpa kode booking memakai id 4 digit ("#0012").
+     */
+    public function nomorTampil(): string
+    {
+        return '#'.($this->kode_booking ?: str_pad((string) $this->id, 4, '0', STR_PAD_LEFT));
+    }
+
     public function isPetHotel(): bool
     {
         return $this->jenis_layanan === self::LAYANAN_PET_HOTEL || $this->service?->category === 'pet-hotel';

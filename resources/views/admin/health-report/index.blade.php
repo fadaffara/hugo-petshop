@@ -134,7 +134,7 @@
                         @else
                             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                                 <h2 id="judul-rapor" class="text-dashboard-section-title font-semibold text-text-primary">Health Report Card &middot; {{ $selected->nama_hewan }} ({{ ucfirst((string) $selected->jenis_hewan) }})</h2>
-                                <a href="{{ route('admin.reservasi.index', ['detail' => $selected->id]) }}" class="text-dashboard-label text-text-secondary underline underline-offset-2 hover:text-text-primary">Lihat reservasi #{{ str_pad((string) $selected->id, 4, '0', STR_PAD_LEFT) }}</a>
+                                <a href="{{ route('admin.reservasi.index', ['detail' => $selected->id]) }}" class="text-dashboard-label text-text-secondary underline underline-offset-2 hover:text-text-primary">Lihat reservasi {{ $selected->nomorTampil() }}</a>
                             </div>
                             <p class="mt-4 text-dashboard-label text-text-tertiary">
                                 {{ $packageLabel($selected) }} &middot;

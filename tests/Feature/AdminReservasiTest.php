@@ -743,3 +743,20 @@ test('rekap modal counts nothing when every category is unticked', function () {
         ->assertSee('0 reservasi akan diexport')
         ->assertDontSee('name="kategori[]" value="grooming" checked', false);
 });
+
+test('admin shows the same booking code as the customer history, falling back to the padded id', function () {
+    $booked = storedReservation(groomingPackage(), '2026-12-16', Reservation::MENUNGGU_VERIFIKASI, ['kode_booking' => 'GRM-261216-AB12']);
+    $legacy = storedReservation(Service::first(), '2026-12-16', Reservation::MENUNGGU_VERIFIKASI);
+
+    expect($booked->nomorTampil())->toBe('#GRM-261216-AB12')
+        ->and($legacy->nomorTampil())->toBe('#'.str_pad((string) $legacy->id, 4, '0', STR_PAD_LEFT));
+
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', ['tanggal' => '2026-12-16', 'detail' => $booked->id]))
+        ->assertOk()
+        ->assertSee('Reservasi #GRM-261216-AB12')
+        ->assertDontSee('#'.str_pad((string) $booked->id, 4, '0', STR_PAD_LEFT));
+
+    $this->patch(route('admin.reservasi.setujui', $booked))
+        ->assertSessionHas('success', 'DP reservasi #GRM-261216-AB12 disetujui.');
+});

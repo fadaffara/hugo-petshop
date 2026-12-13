@@ -228,7 +228,7 @@
                         <table class="w-full min-w-[960px] border-collapse text-left">
                             <thead>
                                 <tr class="border-b border-border-default bg-bg-muted/60 {{ $eyebrowClass }}">
-                                    <th scope="col" class="w-[84px] py-3.5 pl-4 pr-2 font-bold">No.</th>
+                                    <th scope="col" class="w-[150px] py-3.5 pl-4 pr-2 font-bold">No.</th>
                                     <th scope="col" class="px-4 py-3.5 font-bold">Pelanggan &amp; Hewan</th>
                                     <th scope="col" class="px-4 py-3.5 font-bold">Layanan</th>
                                     <th scope="col" class="px-4 py-3.5 font-bold">Jadwal</th>
@@ -252,7 +252,7 @@
                                         @class(['cursor-pointer transition-colors hover:bg-bg-subtle', 'bg-brand-yellow-50' => $detail?->id === $res->id])
                                     >
                                         <td class="py-4 pl-4 pr-2 align-middle">
-                                            <span class="block font-semibold text-text-primary">#{{ str_pad((string) $res->id, 4, '0', STR_PAD_LEFT) }}</span>
+                                            <span class="block whitespace-nowrap font-semibold text-text-primary">{{ $res->nomorTampil() }}</span>
                                             @if ($res->sumber !== 'online')
                                                 <span class="mt-1 inline-flex rounded-pill bg-brand-yellow-100 px-2 py-0.5 text-ui-caption font-medium text-text-primary">Manual</span>
                                             @endif
@@ -403,7 +403,7 @@
                     <header class="flex items-start justify-between gap-3 border-b border-border-default px-6 py-5">
                         <div>
                             <h2 id="detail-drawer-title" class="text-dashboard-section-title font-semibold text-text-primary">
-                                Reservasi #{{ str_pad((string) $detail->id, 4, '0', STR_PAD_LEFT) }}
+                                Reservasi {{ $detail->nomorTampil() }}
                             </h2>
                             <p class="mt-0.5 text-ui-caption text-text-tertiary">
                                 Dibuat {{ $detail->created_at->locale('id')->translatedFormat('j M · H.i') }}
@@ -655,7 +655,7 @@
             {{-- ================= MODAL AKSI RESERVASI (tolak / tandai bayar / batalkan) ================= --}}
             @if ($aksi)
                 @php
-                    $nomorDetail = '#' . str_pad((string) $detail->id, 4, '0', STR_PAD_LEFT);
+                    $nomorDetail = $detail->nomorTampil();
                     $dpLabel = $formatRupiah($detail->nominal_dp);
                     $choiceCardClass = 'flex cursor-pointer gap-3 rounded-xl border border-border-default bg-bg-surface p-4 transition-colors hover:bg-bg-subtle has-[:checked]:border-[1.5px] has-[:checked]:border-border-strong has-[:checked]:bg-bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action-primary/40';
                     $reasonChipClass = 'inline-flex h-8 cursor-pointer items-center rounded-pill border border-border-default bg-bg-surface px-3 text-ui-caption font-medium text-text-primary transition-colors hover:bg-bg-muted has-[:checked]:border-transparent has-[:checked]:bg-bg-inverse has-[:checked]:text-text-inverse';

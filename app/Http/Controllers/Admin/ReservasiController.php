@@ -317,7 +317,7 @@ class ReservasiController extends Controller
             'batas_bayar_at' => null,
         ]);
 
-        return $this->backToDetail($reservation, "DP reservasi {$this->nomorTampil($reservation)} disetujui.");
+        return $this->backToDetail($reservation, "DP reservasi {$reservation->nomorTampil()} disetujui.");
     }
 
     /**
@@ -357,8 +357,8 @@ class ReservasiController extends Controller
             ]);
 
         return $this->backToDetail($reservation, $validated['tindakan'] === 'upload_ulang'
-            ? "Bukti DP {$this->nomorTampil($reservation)} ditolak. Pelanggan diminta upload ulang."
-            : "Reservasi {$this->nomorTampil($reservation)} dibatalkan.");
+            ? "Bukti DP {$reservation->nomorTampil()} ditolak. Pelanggan diminta upload ulang."
+            : "Reservasi {$reservation->nomorTampil()} dibatalkan.");
     }
 
     /**
@@ -414,7 +414,7 @@ class ReservasiController extends Controller
             ]);
         });
 
-        return $this->backToDetail($reservation, "DP reservasi {$this->nomorTampil($reservation)} ditandai sudah dibayar.");
+        return $this->backToDetail($reservation, "DP reservasi {$reservation->nomorTampil()} ditandai sudah dibayar.");
     }
 
     /**
@@ -443,7 +443,7 @@ class ReservasiController extends Controller
             'batas_bayar_at' => null,
         ]);
 
-        return $this->backToDetail($reservation, "Reservasi {$this->nomorTampil($reservation)} dibatalkan.");
+        return $this->backToDetail($reservation, "Reservasi {$reservation->nomorTampil()} dibatalkan.");
     }
 
     /**
@@ -457,7 +457,7 @@ class ReservasiController extends Controller
 
         if (! $reservation->hasServiceDayArrived()) {
             throw ValidationException::withMessages([
-                'status' => "Reservasi {$this->nomorTampil($reservation)} baru bisa ditandai selesai mulai ".$reservation->tanggal->locale('id')->translatedFormat('j F Y').'.',
+                'status' => "Reservasi {$reservation->nomorTampil()} baru bisa ditandai selesai mulai ".$reservation->tanggal->locale('id')->translatedFormat('j F Y').'.',
             ]);
         }
 
@@ -470,7 +470,7 @@ class ReservasiController extends Controller
 
         return redirect()
             ->route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $reservation->id])
-            ->with('success', "Reservasi {$this->nomorTampil($reservation)} ditandai selesai. Lanjut isi Health Report-nya.");
+            ->with('success', "Reservasi {$reservation->nomorTampil()} ditandai selesai. Lanjut isi Health Report-nya.");
     }
 
     /**
@@ -480,7 +480,7 @@ class ReservasiController extends Controller
     {
         if (! in_array($reservation->status, $allowedStatuses, true)) {
             throw ValidationException::withMessages([
-                'status' => "Reservasi {$this->nomorTampil($reservation)} sudah berstatus {$reservation->labelStatus()}, aksi ini tidak bisa dilakukan.",
+                'status' => "Reservasi {$reservation->nomorTampil()} sudah berstatus {$reservation->labelStatus()}, aksi ini tidak bisa dilakukan.",
             ]);
         }
     }
@@ -517,11 +517,6 @@ class ReservasiController extends Controller
         return redirect()
             ->route('admin.reservasi.index', ['detail' => $reservation->id])
             ->with('success', $message);
-    }
-
-    private function nomorTampil(Reservation $reservation): string
-    {
-        return '#'.str_pad((string) $reservation->id, 4, '0', STR_PAD_LEFT);
     }
 
     /**
