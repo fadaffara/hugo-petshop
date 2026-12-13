@@ -87,15 +87,20 @@
         ['label' => 'Kutu / caplak', 'nilai' => (bool) $reservation->ada_kutu],
         ['label' => 'Galak / agresif', 'nilai' => (bool) $reservation->galak_agresif],
     ];
+    // Sesuai Figma: "Bruno · Anjing · Golden Retriever", Pet Hotel "mulai 09.00" / "maks 12.00".
+    $petLine = collect([$petName, ucfirst((string) ($reservation->jenis_hewan ?? $reservation->pet?->species)), $reservation->ras])->filter()->implode(' · ');
+    $nights = $isHotel
+        ? ($reservation->jumlah_hari ?: ($reservation->tanggal_checkout ? (int) $reservation->tanggal->diffInDays($reservation->tanggal_checkout) : null))
+        : null;
     $details = $isHotel
         ? [
-            'Anabul' => collect([$petName, $reservation->ras])->filter()->implode(' · '),
+            'Anabul' => $petLine,
             'Layanan' => $serviceTitle,
-            'Check-in' => $dateTime($reservation->tanggal, 'D, j M Y').($checkInTime ? ' · '.$checkInTime : ''),
-            'Check-out' => $reservation->tanggal_checkout ? $dateTime($reservation->tanggal_checkout, 'D, j M Y').($checkOutTime ? ' · '.$checkOutTime : '') : '—',
+            'Check-in' => $dateTime($reservation->tanggal, 'l, j M Y').($checkInTime ? ' · mulai '.$checkInTime : ''),
+            'Check-out' => $reservation->tanggal_checkout ? $dateTime($reservation->tanggal_checkout, 'l, j M Y').($checkOutTime ? ' · maks '.$checkOutTime : '') : '—',
         ]
         : [
-            'Anabul' => collect([$petName, $reservation->ras])->filter()->implode(' · '),
+            'Anabul' => $petLine,
             'Layanan' => $serviceTitle,
             'Jadwal' => $dateTime($reservation->tanggal, 'l, j M Y'),
             'Jam' => $checkInTime ?? '—',
@@ -114,7 +119,7 @@
     };
     $depositStatusAfterCancel = 'Tidak diproses / Hubungi admin';
     $paymentRows = [
-        'Total' => $rupiah($reservation->total_biaya),
+        ($nights ? "Total ({$nights} malam)" : 'Total') => $rupiah($reservation->total_biaya),
         'DP' => $rupiah($reservation->nominal_dp).($depositSuffix ? ' · '.$depositSuffix : ''),
         ...($status === Reservation::DIBATALKAN
             ? ['Status DP' => $depositStatusAfterCancel]

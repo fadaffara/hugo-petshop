@@ -359,3 +359,29 @@ test('the demo customer Ayos gets exactly one reservation per riwayat condition'
 
     $reservations->each(fn (Reservation $reservation) => $this->actingAs($demo)->get(route('riwayat.show', $reservation))->assertOk());
 });
+
+test('pet hotel detail shows the species, check-in and check-out limits, and the number of nights', function () {
+    $reservation = Reservation::factory()->for($this->customer)->create([
+        'status' => Reservation::DISETUJUI,
+        'jenis_layanan' => Reservation::LAYANAN_PET_HOTEL,
+        'nama_hewan' => 'Bruno',
+        'jenis_hewan' => 'anjing',
+        'ras' => 'Golden Retriever',
+        'tanggal' => '2026-12-12',
+        'jam' => '09:00',
+        'tanggal_checkout' => '2026-12-14',
+        'jam_checkout' => '12:00',
+        'jumlah_hari' => 2,
+        'total_biaya' => 160000,
+    ]);
+
+    $this->actingAs($this->customer)
+        ->get(route('riwayat.show', $reservation))
+        ->assertOk()
+        ->assertSeeInOrder([
+            'Bruno · Anjing · Golden Retriever',
+            'Check-in', 'Sabtu, 12 Des 2026 · mulai 09.00',
+            'Check-out', 'Senin, 14 Des 2026 · maks 12.00',
+            'Total (2 malam)', 'Rp 160.000',
+        ]);
+});
