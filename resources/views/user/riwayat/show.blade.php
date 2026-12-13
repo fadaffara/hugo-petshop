@@ -159,6 +159,11 @@
         <x-sidebar-user active-item="Riwayat" />
 
         <main class="flex min-w-0 flex-1 flex-col gap-6 px-6 py-6 sm:px-8 lg:px-10 lg:py-8">
+            <div class="inline-flex items-center gap-2 text-ui-label font-medium text-text-secondary">
+                <img src="{{ asset('images/design-system/calendar-blank.svg') }}" alt="" class="size-4">
+                <span>{{ now()->locale('id')->translatedFormat('l, j F Y') }}</span>
+            </div>
+
             {{-- Header --}}
             <header class="flex flex-col gap-4">
                 <a href="{{ route('riwayat.index') }}" class="inline-flex w-fit items-center gap-2 rounded-full border border-[#1C1917] bg-white px-4 py-2 text-sm font-semibold text-[#1C1917] transition hover:bg-[#EFECE6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow-700">
