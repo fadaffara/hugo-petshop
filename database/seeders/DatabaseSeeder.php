@@ -84,12 +84,14 @@ class DatabaseSeeder extends Seeder
         $samples = [
             // Menunggu Pembayaran: baru dibuat, belum ada bukti
             ['GRM-AYOS-0001', 'Mochi', [
+                'created_at' => now()->subMinutes(30),
                 'tanggal' => today()->addDays(4), 'jam' => '13:00',
                 'status' => Reservation::MENUNGGU_PEMBAYARAN, 'batas_bayar_at' => now()->addHours(12),
                 'catatan_pemilik' => 'Mochi alergi parfum menyengat, mohon pakai sampo hypoallergenic.',
             ]],
             // Menunggu Verifikasi: bukti QRIS sudah dikirim
             ['GRM-AYOS-0002', 'Garry', [
+                'created_at' => now()->subHour(),
                 'tanggal' => today()->addDays(6), 'jam' => '10:00',
                 'status' => Reservation::MENUNGGU_VERIFIKASI, 'batas_bayar_at' => now()->addHours(10),
                 'metode_bayar' => 'qris',
@@ -100,6 +102,7 @@ class DatabaseSeeder extends Seeder
             ]],
             // Dibatalkan oleh admin
             ['GRM-AYOS-0003', 'Mochi', [
+                'created_at' => now()->subDays(6)->subHours(2),
                 'tanggal' => today()->subDays(4), 'jam' => '15:00',
                 'status' => Reservation::DIBATALKAN, 'batas_bayar_at' => now()->subDays(6),
                 'dibatalkan_at' => now()->subDays(6), 'dibatalkan_oleh' => 'admin',

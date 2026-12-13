@@ -67,3 +67,31 @@ test('every seeded reservation detail page renders for its owner', function () {
             ->assertSee('#'.$reservation->kode_booking);
     });
 });
+
+test('seeded reservations are created before they are paid, approved, rejected, cancelled, or reported', function () {
+    Storage::fake('public');
+    $this->seed(DatabaseSeeder::class);
+
+    $reservations = Reservation::query()->with('healthReport')->get();
+
+    expect($reservations)->not->toBeEmpty();
+
+    $reservations->each(function (Reservation $reservation) {
+        $laterSteps = collect([
+            $reservation->bukti_uploaded_at,
+            $reservation->dp_dibayar_at,
+            $reservation->disetujui_at,
+            $reservation->ditolak_at,
+            $reservation->dibatalkan_at,
+            $reservation->selesai_at,
+        ])->filter();
+
+        $laterSteps->each(fn ($time) => expect($reservation->created_at->lte($time))
+            ->toBeTrue("{$reservation->kode_booking} dibuat setelah langkah berikutnya"));
+
+        if ($reservation->healthReport && $reservation->selesai_at) {
+            expect($reservation->healthReport->created_at->gte($reservation->selesai_at))
+                ->toBeTrue("Health Report {$reservation->kode_booking} dikirim sebelum layanan selesai");
+        }
+    });
+});

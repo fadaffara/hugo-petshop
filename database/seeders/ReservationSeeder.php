@@ -12,6 +12,7 @@ use Illuminate\Database\Seeder;
 /**
  * Contoh reservasi untuk tiap status (termasuk bukti ditolak & Health Report terisi).
  * Kode booking tetap ("…-DEMO…") sehingga seeder aman dijalankan ulang.
+ * created_at diisi sebelum waktu bayar/setuju/batal supaya urutan "Perjalanan status" masuk akal.
  */
 class ReservationSeeder extends Seeder
 {
@@ -27,11 +28,13 @@ class ReservationSeeder extends Seeder
         $samples = [
             // Menunggu Pembayaran (baru)
             ['GRM-DEMO-0001', 'ucup@hugopetshop.id', 'Milo', $grooming, [
+                'created_at' => now()->subMinutes(30),
                 'tanggal' => today()->addDay(), 'jam' => '10:00',
                 'status' => Reservation::MENUNGGU_PEMBAYARAN, 'batas_bayar_at' => now()->addHours(12),
             ]],
             // Menunggu Pembayaran (bukti ditolak admin)
             ['GRM-DEMO-0002', 'ayos@hugopetshop.id', 'Mochi', $grooming, [
+                'created_at' => now()->subHours(2),
                 'tanggal' => today()->addDays(2), 'jam' => '13:00',
                 'status' => Reservation::MENUNGGU_PEMBAYARAN, 'batas_bayar_at' => now()->addHours(12),
                 'metode_bayar' => 'transfer_bank',
@@ -43,6 +46,7 @@ class ReservationSeeder extends Seeder
             ]],
             // Menunggu Verifikasi
             ['GRM-DEMO-0003', 'hani@hugopetshop.id', 'Cleo', $grooming, [
+                'created_at' => now()->subMinutes(40),
                 'tanggal' => today()->addDays(2), 'jam' => '15:00',
                 'status' => Reservation::MENUNGGU_VERIFIKASI, 'batas_bayar_at' => now()->addMinutes(30),
                 'metode_bayar' => 'qris',
@@ -51,6 +55,7 @@ class ReservationSeeder extends Seeder
             ]],
             // Disetujui (grooming)
             ['GRM-DEMO-0004', 'sigit@hugopetshop.id', 'Bruno', $grooming, [
+                'created_at' => now()->subDay()->subHour(),
                 'tanggal' => today()->addDays(3), 'jam' => '09:00',
                 'status' => Reservation::DISETUJUI, 'metode_bayar' => 'transfer_bank',
                 'bukti_path' => 'images/landing/gallery-toko-1.png', 'bukti_uploaded_at' => now()->subDay(),
@@ -58,6 +63,7 @@ class ReservationSeeder extends Seeder
             ]],
             // Disetujui (Pet Hotel 2 malam)
             ['HTL-DEMO-0005', 'ayos@hugopetshop.id', 'Garry', $petHotel, [
+                'created_at' => now()->subDays(2)->subHour(),
                 'tanggal' => today()->addDays(4), 'jam' => '10:00',
                 'tanggal_checkout' => today()->addDays(6), 'jam_checkout' => '12:00', 'jumlah_hari' => 2,
                 'status' => Reservation::DISETUJUI, 'metode_bayar' => 'qris',
@@ -66,6 +72,7 @@ class ReservationSeeder extends Seeder
             ]],
             // Dibatalkan oleh admin
             ['GRM-DEMO-0006', 'hani@hugopetshop.id', 'Cleo', $grooming, [
+                'created_at' => now()->subDays(3)->subHours(2),
                 'tanggal' => today()->subDays(2), 'jam' => '11:00',
                 'status' => Reservation::DIBATALKAN, 'batas_bayar_at' => now()->subDays(3),
                 'dibatalkan_at' => now()->subDays(3), 'dibatalkan_oleh' => 'admin',
@@ -73,6 +80,7 @@ class ReservationSeeder extends Seeder
             ]],
             // Selesai + Health Report terisi
             ['GRM-DEMO-0007', 'ayos@hugopetshop.id', 'Garry', $grooming, [
+                'created_at' => now()->subDays(6)->subHour(),
                 'tanggal' => today()->subDays(5), 'jam' => '10:00',
                 'status' => Reservation::SELESAI, 'metode_bayar' => 'qris',
                 'bukti_path' => 'images/landing/gallery-toko-2.png', 'bukti_uploaded_at' => now()->subDays(6),
@@ -81,6 +89,7 @@ class ReservationSeeder extends Seeder
             ]],
             // Selesai, Health Report belum diisi admin
             ['GRM-DEMO-0008', 'ucup@hugopetshop.id', 'Milo', $grooming, [
+                'created_at' => now()->subDays(2)->subHour(),
                 'tanggal' => today()->subDay(), 'jam' => '14:00',
                 'status' => Reservation::SELESAI, 'metode_bayar' => 'transfer_bank',
                 'bukti_path' => 'images/landing/gallery-toko-1.png', 'bukti_uploaded_at' => now()->subDays(2),
@@ -119,6 +128,7 @@ class ReservationSeeder extends Seeder
                     ],
                     'catatan_groomer' => "Garry kooperatif selama dicukur, hanya sedikit sensitif di area telinga.\nLanjutkan sisir 2x seminggu dan cek telinga tiap minggu.",
                     'dibuat_oleh' => 'Julio Adinugroho',
+                    'created_at' => today()->subDays(5)->setTime(11, 40),
                 ]);
             }
         }
