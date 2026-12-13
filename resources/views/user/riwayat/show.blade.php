@@ -248,9 +248,9 @@
                                         href="{{ $detailUrl(['tab' => $tabKey]) }}"
                                         @if ($isActiveTab) aria-current="page" @endif
                                         @class([
-                                            'flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-ui-label transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow-700',
-                                            'border-[#1C1917] bg-white font-semibold text-[#1C1917]' => $isActiveTab,
-                                            'border-stone-200 bg-white text-stone-600 hover:border-stone-400' => ! $isActiveTab,
+                                            'flex items-center justify-start gap-3 rounded-xl border px-4 py-3 text-ui-label font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow-700',
+                                            'border-[1.5px] border-[#1C1917] bg-[#EFECE6] text-[#1C1917]' => $isActiveTab,
+                                            'border-stone-200 bg-white text-[#1C1917] hover:border-stone-400' => ! $isActiveTab,
                                         ])
                                     >
                                         <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
