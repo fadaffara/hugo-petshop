@@ -299,17 +299,22 @@ test('customers get a printable Health Report Card without script', function () 
         ->assertDontSee('<script', false);
 });
 
-test('customers can download their Health Report Card as an HTML file', function () {
+test('customers can download their Health Report Card as a PDF file', function () {
     $report = HealthReport::factory()
         ->for(Reservation::factory()->for($this->customer)->selesai()->state(['nama_hewan' => 'Luna']))
         ->create();
 
-    $this->actingAs($this->customer)
+    $response = $this->actingAs($this->customer)
         ->get(route('health-report.download', $report))
         ->assertOk()
-        ->assertHeader('Content-Disposition', 'attachment; filename="health-report-luna-'.strtolower($report->nomor()).'.html"')
-        ->assertSee('data-health-report-card', false)
-        ->assertDontSee('Simpan sebagai PDF');
+        ->assertHeader('Content-Type', 'application/pdf')
+        ->assertHeader('Content-Disposition', 'attachment; filename=health-report-luna-'.strtolower($report->nomor()).'.pdf');
+
+    expect($response->getContent())->toStartWith('%PDF');
+
+    $this->view('user.health-report.pdf', ['report' => $report->load(['reservation.service', 'pet'])])
+        ->assertSeeInOrder(['Luna', 'Grooming'])
+        ->assertSee($report->catatan_groomer);
 });
 
 test('customers cannot open or download another customer report', function () {
