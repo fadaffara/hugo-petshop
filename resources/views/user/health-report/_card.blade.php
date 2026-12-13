@@ -9,6 +9,7 @@
     $cardPet = $report->pet;
     $cardPetName = $cardReservation?->nama_hewan ?? $cardPet?->name ?? 'Anabul';
     $cardPhotos = $report->photos();
+    $cardDoneItems = array_filter($report->checklistItems(), fn (array $item) => $item['selesai']);
     $cardServiceDate = ($cardReservation?->tanggal ?? $report->created_at)->locale('id')->translatedFormat('j M Y');
     $cardServiceType = $cardReservation?->isPetHotel() ? 'Pet Hotel' : 'Grooming';
     $cardIsHealthy = $report->kondisi_umum === \App\Models\HealthReport::KONDISI_BAIK;
@@ -64,19 +65,19 @@
         {{-- Checklist perawatan --}}
         <section aria-label="Checklist perawatan" class="flex flex-col gap-3">
             <h3 class="{{ $cardEyebrowClass }}">Checklist perawatan</h3>
-            <ul class="flex flex-wrap gap-2">
-                @foreach ($report->checklistItems() as $item)
-                    <li @class([
-                        'inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-ui-label font-medium',
-                        'border-transparent bg-status-approved-bg text-status-approved-fg' => $item['selesai'],
-                        'border-dashed border-border-default bg-bg-surface text-text-tertiary line-through' => ! $item['selesai'],
-                    ])>
-                        <span aria-hidden="true">{!! $item['selesai'] ? '&check;' : '&ndash;' !!}</span>
-                        <span>{{ $item['label'] }}</span>
-                        <span class="sr-only">{{ $item['selesai'] ? '(dikerjakan)' : '(tidak dikerjakan)' }}</span>
-                    </li>
-                @endforeach
-            </ul>
+            {{-- Sesuai Figma: hanya perawatan yang dikerjakan yang tampil --}}
+            @if ($cardDoneItems !== [])
+                <ul class="flex flex-wrap gap-2">
+                    @foreach ($cardDoneItems as $item)
+                        <li class="inline-flex items-center gap-1.5 rounded-pill border border-transparent bg-status-approved-bg px-3 py-1.5 text-ui-label font-medium text-status-approved-fg">
+                            <span aria-hidden="true">&check;</span>
+                            <span>{{ $item['label'] }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="text-dashboard-body text-text-tertiary">Tidak ada perawatan yang dicentang.</p>
+            @endif
         </section>
 
         {{-- Temuan: hanya tampil bila dicatat --}}

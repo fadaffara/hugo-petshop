@@ -227,12 +227,14 @@ test('a completed reservation shows the full Health Report Card with PDF downloa
         ->assertSee('data-health-report-card', false)
         ->assertSeeInOrder([
             'Health Report Card', 'Garry &middot; Grooming &middot;', 'Unduh PDF', 'Groomer', 'Dimas', 'Berat saat datang', '2,8 kg', 'Kondisi umum', 'Sehat &amp; aktif', 'Dikirim',
-            'Mandi', '(tidak dikerjakan)', 'Potong kuku', '(dikerjakan)', 'Bersih telinga', '(tidak dikerjakan)', 'Sisir bulu', '(dikerjakan)',
+            'Potong kuku', 'Sisir bulu',
             'Temuan', 'Telinga kiri sedikit kotor.', 'Foto (2)', 'Catatan groomer', 'Lanjutkan sisir 2x seminggu.',
             'Detail reservasi', 'Skrining awal', 'Pesan lagi untuk Garry',
         ], false)
         ->assertSee(route('health-report.download', $report), false)
         ->assertDontSee('href="'.route('health-report.show', $report).'"', false)
+        ->assertDontSee('Bersih telinga')
+        ->assertDontSee('line-through', false)
         ->assertSee(route('grooming.create', ['layanan' => 'grooming', 'service_id' => $reservation->service_id]));
 });
 
