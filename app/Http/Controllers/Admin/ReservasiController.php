@@ -173,7 +173,10 @@ class ReservasiController extends Controller
             : Reservation::LAYANAN_GROOMING;
 
         $jenisHewan = $request->query('jenis_hewan') === 'anjing' ? 'anjing' : 'kucing';
-        $beratKg = max(0.1, (float) str_replace(',', '.', (string) $request->query('berat_kg', '4')));
+        // Berat dikosongkan sampai admin mengisinya (form tidak menebak berat hewan).
+        $beratKg = filled($request->query('berat_kg'))
+            ? max(0.1, (float) str_replace(',', '.', (string) $request->query('berat_kg')))
+            : null;
 
         $tanggal = $this->validDate($request->query('tanggal')) ?? today()->toDateString();
         $tanggalCheckout = $this->validDate($request->query('tanggal_checkout'))
@@ -223,7 +226,7 @@ class ReservasiController extends Controller
             'checkout_batas' => $checkoutBatas,
             'hotelDp' => max(0, (int) ($hotelService?->dp_amount ?? 0)),
             'hotelRates' => $hotelService ? $this->petHotelRates($hotelService) : [],
-            'hotelSize' => self::petHotelSize($jenisHewan, $beratKg),
+            'hotelSize' => self::petHotelSize($jenisHewan, $beratKg ?? 0),
             'hotelAvailability' => $layanan === Reservation::LAYANAN_PET_HOTEL ? $this->petHotelAvailabilityMap($setting) : [],
         ];
     }

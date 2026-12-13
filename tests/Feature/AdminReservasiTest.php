@@ -760,3 +760,13 @@ test('admin shows the same booking code as the customer history, falling back to
     $this->patch(route('admin.reservasi.setujui', $booked))
         ->assertSessionHas('success', 'DP reservasi #GRM-261216-AB12 disetujui.');
 });
+
+test('the add reservation form leaves the pet weight empty until the admin fills it in', function () {
+    $this->actingAs(reservasiAdmin())
+        ->get(route('admin.reservasi.index', ['modal' => 'tambah']))
+        ->assertOk()
+        ->assertSee('name="berat_kg" value="" placeholder="Contoh: 4" required', false);
+
+    $this->get(route('admin.reservasi.index', ['modal' => 'tambah', 'berat_kg' => '6,5']))
+        ->assertSee('name="berat_kg" value="6.5"', false);
+});

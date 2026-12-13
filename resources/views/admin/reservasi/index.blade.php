@@ -1130,7 +1130,7 @@
                                         <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                                             <path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0Zm14 0-3 7a3 3 0 0 0 6 0Z" stroke-linecap="round" stroke-linejoin="round" />
                                         </svg>
-                                        <input id="post-berat-kg" form="manual-store-form" type="number" step="0.1" min="0.1" name="berat_kg" value="{{ old('berat_kg', $manualForm['berat_kg']) }}" required class="{{ $iconInputClass }}">
+                                        <input id="post-berat-kg" form="manual-store-form" type="number" step="0.1" min="0.1" name="berat_kg" value="{{ old('berat_kg', $manualForm['berat_kg']) }}" placeholder="Contoh: 4" required class="{{ $iconInputClass }}">
                                     </div>
                                 </div>
                                 <div class="flex h-12 items-center gap-2" role="radiogroup" aria-label="Jenis hewan">
