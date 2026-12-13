@@ -1,6 +1,6 @@
 {{--
     Health Report Card. Variabel: $report (HealthReport dengan relasi reservation & pet),
-    $showActions (opsional, default false) untuk menampilkan tombol Cetak / Unduh milik pelanggan.
+    $showActions (opsional, default false) untuk menampilkan tombol "Unduh PDF" milik pelanggan di header.
     Dipakai di detail riwayat pelanggan, halaman cetak/unduh, dan modal "lihat" admin.
 --}}
 @php
@@ -8,39 +8,30 @@
     $cardReservation = $report->reservation;
     $cardPet = $report->pet;
     $cardPetName = $cardReservation?->nama_hewan ?? $cardPet?->name ?? 'Anabul';
-    $cardPetMeta = collect([
-        ucfirst((string) ($cardReservation?->jenis_hewan ?? $cardPet?->species)),
-        $cardReservation?->ras ?? $cardPet?->breed,
-        $cardReservation?->umur,
-    ])->filter()->implode(' · ');
-    $cardAvatar = $cardPet?->photo_path;
     $cardPhotos = $report->photos();
-    $cardServiceDate = ($cardReservation?->selesai_at ?? $cardReservation?->tanggal ?? $report->created_at)->locale('id')->translatedFormat('j F Y');
+    $cardServiceDate = ($cardReservation?->tanggal ?? $report->created_at)->locale('id')->translatedFormat('j M Y');
+    $cardServiceType = $cardReservation?->isPetHotel() ? 'Pet Hotel' : 'Grooming';
     $cardIsHealthy = $report->kondisi_umum === \App\Models\HealthReport::KONDISI_BAIK;
     $cardEyebrowClass = 'text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-tertiary';
 @endphp
 <article data-health-report-card class="overflow-hidden rounded-lg border border-border-strong bg-bg-surface print:break-inside-avoid">
-    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-border-default bg-bg-muted px-6 py-5">
-        <div class="flex min-w-0 items-center gap-4">
-            @if ($cardAvatar)
-                <img src="{{ asset($cardAvatar) }}" alt="" class="size-14 shrink-0 rounded-full border-2 border-bg-surface object-cover">
-            @else
-                <span class="inline-flex size-14 shrink-0 items-center justify-center rounded-full border-2 border-bg-surface bg-brand-yellow-200 font-display text-dashboard-section-title font-bold text-text-accent" aria-hidden="true">
-                    {{ mb_strtoupper(mb_substr($cardPetName, 0, 1)) }}
-                </span>
-            @endif
+    {{-- Header sesuai Figma "User · Riwayat · Detail Selesai": ikon, judul, tombol Unduh PDF --}}
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-border-default bg-brand-yellow-100 px-6 py-4">
+        <div class="flex min-w-0 items-center gap-3">
+            <svg class="size-6 shrink-0 text-text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1" /><path d="M9 10h6" /><path d="M9 14h6" /><path d="M9 18h3" /></svg>
             <div class="min-w-0">
-                <p class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-accent">Health Report Card</p>
-                <p class="mt-1 truncate font-display text-dashboard-section-title font-bold text-text-primary">{{ $cardPetName }}</p>
-                <p class="truncate text-dashboard-label text-text-secondary">
-                    {{ $cardPetMeta }}{{ $cardReservation?->service?->name ? ' · '.$cardReservation->service->name : '' }}
-                </p>
+                <p class="text-ui-eyebrow font-bold uppercase tracking-ui-eyebrow text-text-primary">Health Report Card</p>
+                <p class="mt-0.5 truncate font-display text-dashboard-section-title font-bold text-text-primary">{{ $cardPetName }} &middot; {{ $cardServiceType }} &middot; {{ $cardServiceDate }}</p>
             </div>
         </div>
-        <div class="text-right text-dashboard-label text-text-secondary">
-            <p class="font-semibold text-text-primary">{{ $report->nomor() }}</p>
-            <p>{{ $cardServiceDate }}</p>
-        </div>
+        @if ($showActions)
+            <x-button variant="secondary" size="sm" :href="route('health-report.download', $report)" class="print:hidden">
+                Unduh PDF
+                <x-slot:icon>
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12" /><path d="m7 11 5 5 5-5" /><path d="M4 20h16" /></svg>
+                </x-slot:icon>
+            </x-button>
+        @endif
     </header>
 
     <div class="flex flex-col gap-6 p-6">
@@ -115,11 +106,4 @@
             <p class="text-dashboard-label text-text-tertiary">— {{ $report->nama_groomer }}, Hugo Petshop</p>
         </section>
     </div>
-
-    @if ($showActions)
-        <footer class="flex flex-wrap items-center justify-end gap-3 border-t border-border-default bg-bg-page px-6 py-4 print:hidden">
-            <x-button variant="secondary" size="sm" :href="route('health-report.show', $report)">Cetak</x-button>
-            <x-button variant="ghost" size="sm" :href="route('health-report.download', $report)">Unduh</x-button>
-        </footer>
-    @endif
 </article>

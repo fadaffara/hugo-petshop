@@ -295,7 +295,7 @@ test('customers get a printable Health Report Card without script', function () 
         ->assertSee('Rapor perawatan Luna')
         ->assertSee('Simpan sebagai PDF')
         ->assertSee(route('health-report.download', $report), false)
-        ->assertSeeInOrder(['Health Report Card', $report->nomor(), 'Kondisi umum', 'Perlu perhatian', 'Kutu ringan di area leher.', 'Sisir rutin di rumah.'])
+        ->assertSeeInOrder(['Health Report Card', 'Luna &middot; Grooming &middot;', 'Kondisi umum', 'Perlu perhatian', 'Kutu ringan di area leher.', 'Sisir rutin di rumah.'])
         ->assertDontSee('<script', false);
 });
 

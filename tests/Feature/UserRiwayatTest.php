@@ -208,7 +208,7 @@ test('approved, cancelled, and expired reservations show their banners and next 
         ->assertDontSee('data-form="bukti-dp"', false);
 });
 
-test('a completed reservation shows the full Health Report Card with print, download, and book-again actions', function () {
+test('a completed reservation shows the full Health Report Card with PDF download and book-again actions', function () {
     $reservation = Reservation::factory()->for($this->customer)->selesai()->create(['nama_hewan' => 'Garry']);
     $report = HealthReport::factory()->for($reservation)->create([
         'nama_groomer' => 'Dimas',
@@ -226,13 +226,13 @@ test('a completed reservation shows the full Health Report Card with print, down
         ->assertSee('Layanan selesai, Health Report sudah tersedia')
         ->assertSee('data-health-report-card', false)
         ->assertSeeInOrder([
-            'Groomer', 'Dimas', 'Berat saat datang', '2,8 kg', 'Kondisi umum', 'Sehat &amp; aktif', 'Dikirim',
+            'Health Report Card', 'Garry &middot; Grooming &middot;', 'Unduh PDF', 'Groomer', 'Dimas', 'Berat saat datang', '2,8 kg', 'Kondisi umum', 'Sehat &amp; aktif', 'Dikirim',
             'Mandi', '(tidak dikerjakan)', 'Potong kuku', '(dikerjakan)', 'Bersih telinga', '(tidak dikerjakan)', 'Sisir bulu', '(dikerjakan)',
             'Temuan', 'Telinga kiri sedikit kotor.', 'Foto (2)', 'Catatan groomer', 'Lanjutkan sisir 2x seminggu.',
-            'Cetak', 'Unduh', 'Detail reservasi', 'Skrining awal', 'Pesan lagi untuk Garry',
+            'Detail reservasi', 'Skrining awal', 'Pesan lagi untuk Garry',
         ], false)
-        ->assertSee(route('health-report.show', $report), false)
         ->assertSee(route('health-report.download', $report), false)
+        ->assertDontSee('href="'.route('health-report.show', $report).'"', false)
         ->assertSee(route('grooming.create', ['layanan' => 'grooming', 'service_id' => $reservation->service_id]));
 });
 
