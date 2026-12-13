@@ -336,7 +336,7 @@
                             ['label' => 'Berikutnya', 'url' => $reservations->nextPageUrl(), 'disabled' => ! $reservations->hasMorePages()],
                         ] as $pageLink)
                             <a
-                                href="{{ $pageLink['url'] ?? '#' }}"
+                                @if ($pageLink['url'] && ! $pageLink['disabled']) href="{{ $pageLink['url'] }}" @endif
                                 @if ($pageLink['disabled']) aria-disabled="true" tabindex="-1" @endif
                                 @class([
                                     'inline-flex h-10 items-center justify-center rounded-pill border-[1.5px] border-border-strong px-4 text-ui-button-sm font-semibold text-text-primary transition-colors hover:bg-bg-muted',

@@ -12,7 +12,7 @@
         [
             'label' => 'Beranda',
             'icon' => 'house.svg',
-            'href' => \Illuminate\Support\Facades\Route::has('dashboard') ? route('dashboard') : '#',
+            'href' => route('dashboard'),
         ],
         [
             'label' => 'Anabul Saya',
@@ -33,7 +33,7 @@
 @endphp
 
 <aside {{ $attributes->class(['sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-surface px-4 py-5']) }}>
-    <a href="{{ url('/') }}" title="Ke halaman depan Hugo Petshop" class="mb-4 flex shrink-0 items-center gap-3 overflow-hidden rounded-md px-2 py-1 transition-colors hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-border-strong">
+    <a href="{{ route('dashboard') }}" title="Ke Beranda" class="mb-4 flex shrink-0 items-center gap-3 overflow-hidden rounded-md px-2 py-1 transition-colors hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-border-strong">
         <span class="relative size-9 shrink-0 overflow-hidden rounded-pill bg-action-primary">
             <img
                 src="{{ asset('images/design-system/logo.jpg') }}"

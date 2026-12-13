@@ -1,6 +1,6 @@
 @props([
     'label' => 'Menu',
-    'href' => '#',
+    'href' => null,
     'state' => 'default',
     'showCount' => false,
     'count' => '4',
@@ -21,7 +21,7 @@
 @endphp
 
 <a
-    href="{{ $href }}"
+    @if ($href) href="{{ $href }}" @endif
     data-state="{{ $state }}"
     @if ($state === 'active') aria-current="page" @endif
     {{ $attributes->class([
