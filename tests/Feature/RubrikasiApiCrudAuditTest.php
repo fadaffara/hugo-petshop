@@ -197,7 +197,6 @@ test('the new read-only endpoints refuse write methods', function (string $metho
         ->json($method, rubrikUri($uri, $this))
         ->assertMethodNotAllowed();
 })->with([
-    ['POST', '/api/reservasi'],
     ['PUT', '/api/reservasi/{reservasi}'],
     ['DELETE', '/api/reservasi/{reservasi}'],
     ['POST', '/api/health-report'],

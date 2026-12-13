@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -238,7 +239,7 @@ class ReservasiController extends Controller
      * Tarif Pet Hotel mengikuti matriks Paket & Harga sesuai jenis dan berat hewan; check-out lewat batas jam
      * dikenai tambahan satu malam dengan tarif ukuran yang sama.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $isPetHotel = $request->input('jenis_layanan') === Reservation::LAYANAN_PET_HOTEL;
         $lastBookableDate = today()->addDays(GroomingController::MAX_DAYS_AHEAD)->toDateString();
@@ -300,15 +301,13 @@ class ReservasiController extends Controller
             return Reservation::create($booking + $this->manualReservationAttributes($request, $validated, $booking['total_biaya'], $booking['dp']));
         });
 
-        return redirect()
-            ->route('admin.reservasi.index', ['detail' => $reservation->id])
-            ->with('success', "Reservasi {$reservation->kode_booking} atas nama {$reservation->nama_pemilik} berhasil disimpan.");
+        return $this->backToDetail($request, $reservation, "Reservasi {$reservation->kode_booking} atas nama {$reservation->nama_pemilik} berhasil disimpan.", 201);
     }
 
     /**
      * Setujui bukti DP yang sedang menunggu verifikasi: slot terkunci atas nama admin yang login.
      */
-    public function setujui(Request $request, Reservation $reservation): RedirectResponse
+    public function setujui(Request $request, Reservation $reservation): RedirectResponse|JsonResponse
     {
         $this->ensureStatus($reservation, [Reservation::MENUNGGU_VERIFIKASI]);
 
@@ -320,13 +319,13 @@ class ReservasiController extends Controller
             'batas_bayar_at' => null,
         ]);
 
-        return $this->backToDetail($reservation, "DP reservasi {$reservation->nomorTampil()} disetujui.");
+        return $this->backToDetail($request, $reservation, "DP reservasi {$reservation->nomorTampil()} disetujui.");
     }
 
     /**
      * Tolak bukti DP: minta pelanggan upload ulang (kembali Menunggu Pembayaran dengan batas bayar baru) atau batalkan reservasi.
      */
-    public function tolak(Request $request, Reservation $reservation): RedirectResponse
+    public function tolak(Request $request, Reservation $reservation): RedirectResponse|JsonResponse
     {
         $this->ensureStatus($reservation, [Reservation::MENUNGGU_VERIFIKASI]);
 
@@ -359,7 +358,7 @@ class ReservasiController extends Controller
                 'alasan_batal' => $validated['catatan'],
             ]);
 
-        return $this->backToDetail($reservation, $validated['tindakan'] === 'upload_ulang'
+        return $this->backToDetail($request, $reservation, $validated['tindakan'] === 'upload_ulang'
             ? "Bukti DP {$reservation->nomorTampil()} ditolak. Pelanggan diminta upload ulang."
             : "Reservasi {$reservation->nomorTampil()} dibatalkan.");
     }
@@ -369,7 +368,7 @@ class ReservasiController extends Controller
      *
      * Slot dilepas begitu batas bayar lewat, jadi pembayaran yang terlambat hanya diterima bila slotnya masih ada.
      */
-    public function tandaiBayar(Request $request, Reservation $reservation): RedirectResponse
+    public function tandaiBayar(Request $request, Reservation $reservation): RedirectResponse|JsonResponse
     {
         $this->ensureStatus($reservation, [Reservation::MENUNGGU_PEMBAYARAN]);
 
@@ -417,13 +416,13 @@ class ReservasiController extends Controller
             ]);
         });
 
-        return $this->backToDetail($reservation, "DP reservasi {$reservation->nomorTampil()} ditandai sudah dibayar.");
+        return $this->backToDetail($request, $reservation, "DP reservasi {$reservation->nomorTampil()} ditandai sudah dibayar.");
     }
 
     /**
      * Batalkan reservasi yang belum selesai; slot dibuka lagi. DP yang dikembalikan dicatat perlu refund manual.
      */
-    public function batalkan(Request $request, Reservation $reservation): RedirectResponse
+    public function batalkan(Request $request, Reservation $reservation): RedirectResponse|JsonResponse
     {
         $this->ensureStatus($reservation, [Reservation::MENUNGGU_PEMBAYARAN, Reservation::MENUNGGU_VERIFIKASI, Reservation::DISETUJUI]);
 
@@ -446,7 +445,7 @@ class ReservasiController extends Controller
             'batas_bayar_at' => null,
         ]);
 
-        return $this->backToDetail($reservation, "Reservasi {$reservation->nomorTampil()} dibatalkan.");
+        return $this->backToDetail($request, $reservation, "Reservasi {$reservation->nomorTampil()} dibatalkan.");
     }
 
     /**
@@ -454,7 +453,7 @@ class ReservasiController extends Controller
      * lalu buka form Health Report-nya. Sesuai Figma, satu tombol "Tandai selesai & isi report" untuk ketiganya.
      * Baru bisa mulai hari layanannya (Pet Hotel: mulai tanggal check-in, karena bisa dijemput lebih awal).
      */
-    public function selesai(Reservation $reservation): RedirectResponse
+    public function selesai(Request $request, Reservation $reservation): RedirectResponse|JsonResponse
     {
         $this->ensureStatus($reservation, [Reservation::DISETUJUI]);
 
@@ -470,6 +469,10 @@ class ReservasiController extends Controller
             'is_lunas' => true,
             'lunas_at' => now(),
         ]);
+
+        if ($this->isApiRequest($request)) {
+            return $this->backToDetail($request, $reservation, "Reservasi {$reservation->nomorTampil()} ditandai selesai dan lunas. Isi Health Report-nya di halaman admin.");
+        }
 
         return redirect()
             ->route('admin.health-report.index', ['modal' => 'isi', 'reservation_id' => $reservation->id])
@@ -515,8 +518,39 @@ class ReservasiController extends Controller
         }
     }
 
-    private function backToDetail(Reservation $reservation, string $message): RedirectResponse
+    /**
+     * Permintaan dari REST API (Postman) dijawab JSON, dari halaman web dijawab redirect.
+     */
+    private function isApiRequest(Request $request): bool
     {
+        return $request->is('api/*') || $request->wantsJson();
+    }
+
+    private function backToDetail(Request $request, Reservation $reservation, string $message, int $apiStatus = 200): RedirectResponse|JsonResponse
+    {
+        if ($this->isApiRequest($request)) {
+            $reservation->refresh();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => $message,
+                'data' => [
+                    'id' => $reservation->id,
+                    'kode_booking' => $reservation->kode_booking,
+                    'status' => $reservation->status,
+                    'status_label' => $reservation->labelStatus(),
+                    'total_biaya' => $reservation->total_biaya,
+                    'nominal_dp' => $reservation->nominal_dp,
+                    'sisa_bayar' => $reservation->sisa_bayar,
+                    'dp_dibayar' => $reservation->dp_dibayar_at !== null,
+                    'lunas' => (bool) $reservation->is_lunas,
+                    'status_refund' => $reservation->status_refund,
+                    'disetujui_oleh' => $reservation->disetujui_oleh,
+                    'alasan_batal' => $reservation->alasan_batal,
+                ],
+            ], $apiStatus);
+        }
+
         return redirect()
             ->route('admin.reservasi.index', ['detail' => $reservation->id])
             ->with('success', $message);

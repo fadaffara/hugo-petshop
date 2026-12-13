@@ -65,3 +65,21 @@ Route::middleware('auth.basic')->name('api.')->group(function () {
     Route::get('/health-report', [HealthReportApiController::class, 'index'])->name('health-report.index');
     Route::get('/health-report/{healthReport}', [HealthReportApiController::class, 'show'])->whereNumber('healthReport')->name('health-report.show');
 });
+
+// ==========================================================
+// Rizky: aksi admin Reservasi & Pembayaran, Rekap (sama dengan tombol di halaman admin)
+// Wajib login admin (Postman: Authorization > Basic Auth). Logikanya dipakai bersama dengan halaman web.
+// ==========================================================
+use App\Http\Controllers\Admin\RekapController;
+use App\Http\Controllers\Admin\ReservasiController;
+use App\Http\Middleware\CancelOverdueReservations;
+
+Route::middleware(['auth.basic', 'role:admin', CancelOverdueReservations::class])->name('api.')->group(function () {
+    Route::post('/reservasi', [ReservasiController::class, 'store'])->name('reservasi.store');
+    Route::patch('/reservasi/{reservation}/setujui', [ReservasiController::class, 'setujui'])->name('reservasi.setujui');
+    Route::patch('/reservasi/{reservation}/tolak', [ReservasiController::class, 'tolak'])->name('reservasi.tolak');
+    Route::patch('/reservasi/{reservation}/tandai-bayar', [ReservasiController::class, 'tandaiBayar'])->name('reservasi.tandai-bayar');
+    Route::patch('/reservasi/{reservation}/batalkan', [ReservasiController::class, 'batalkan'])->name('reservasi.batalkan');
+    Route::patch('/reservasi/{reservation}/selesai', [ReservasiController::class, 'selesai'])->name('reservasi.selesai');
+    Route::get('/rekap', [RekapController::class, 'export'])->name('rekap');
+});

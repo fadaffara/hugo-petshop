@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Reservation;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -36,11 +37,16 @@ class RekapController extends Controller
 
     /**
      * Unduh rekap reservasi dari panel "Rekap data" sebagai PDF atau Excel.
+     *
+     * Lewat REST API (/api/rekap) tersedia juga format "json" berisi baris yang sama.
+     * Di API, kategori yang tidak dikirim berarti semua kategori (di web: kotak yang tidak dicentang).
      */
-    public function export(Request $request): Response|BinaryFileResponse|RedirectResponse
+    public function export(Request $request): Response|BinaryFileResponse|RedirectResponse|JsonResponse
     {
+        $isApiRequest = $request->is('api/*');
+
         $validated = $request->validate([
-            'format' => ['required', Rule::in(['pdf', 'xlsx'])],
+            'format' => ['required', Rule::in($isApiRequest ? ['pdf', 'xlsx', 'json'] : ['pdf', 'xlsx'])],
             'rekap_dari' => ['required', 'date_format:Y-m-d'],
             'rekap_sampai' => ['required', 'date_format:Y-m-d'],
             'kategori' => ['nullable', 'array'],
@@ -55,17 +61,30 @@ class RekapController extends Controller
 
         $reservations = Reservation::query()
             ->with('service:id,name,category')
-            ->untukRekap($dateFrom, $dateTo, $validated['kategori'] ?? [])
+            ->untukRekap($dateFrom, $dateTo, $validated['kategori'] ?? ($isApiRequest ? [Reservation::LAYANAN_GROOMING, Reservation::LAYANAN_PET_HOTEL] : []))
             ->orderBy('tanggal')
             ->orderBy('jam')
             ->orderBy('id')
             ->get();
 
         if ($reservations->isEmpty()) {
-            return back()->withErrors(['rekap' => 'Tidak ada reservasi pada tanggal dan kategori yang dipilih.']);
+            $message = 'Tidak ada reservasi pada tanggal dan kategori yang dipilih.';
+
+            return $isApiRequest
+                ? response()->json(['status' => 'error', 'message' => $message, 'errors' => ['rekap' => [$message]]], 422)
+                : back()->withErrors(['rekap' => $message]);
         }
 
         $rows = $this->rows($reservations);
+
+        if ($validated['format'] === 'json') {
+            return response()->json([
+                'status' => 'success',
+                'message' => "Rekap reservasi {$dateFrom} s.d. {$dateTo}.",
+                'data' => array_map(fn (array $row): array => array_combine(['no_reservasi', 'tanggal_jam', 'pelanggan', 'no_hp', 'hewan', 'paket', 'dp', 'status', 'sumber'], $row), $rows),
+            ]);
+        }
+
         $fileName = "rekap-reservasi_{$dateFrom}_{$dateTo}.{$validated['format']}";
 
         return $validated['format'] === 'pdf'
