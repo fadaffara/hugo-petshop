@@ -209,7 +209,14 @@ test('approved, cancelled, and expired reservations show their banners and next 
 });
 
 test('a completed reservation shows the full Health Report Card with PDF download and book-again actions', function () {
-    $reservation = Reservation::factory()->for($this->customer)->selesai()->create(['nama_hewan' => 'Garry']);
+    $reservation = Reservation::factory()->for($this->customer)->selesai()->create([
+        'nama_hewan' => 'Garry',
+        'total_biaya' => 75000,
+        'nominal_dp' => 20000,
+        'sisa_bayar' => 55000,
+        'is_lunas' => true,
+        'lunas_at' => now(),
+    ]);
     $report = HealthReport::factory()->for($reservation)->create([
         'nama_groomer' => 'Dimas',
         'berat_saat_datang' => 2.8,
@@ -231,6 +238,8 @@ test('a completed reservation shows the full Health Report Card with PDF downloa
             'Temuan', 'Telinga kiri sedikit kotor.', 'Foto (2)', 'Catatan groomer', 'Lanjutkan sisir 2x seminggu.',
             'Detail reservasi', 'Skrining awal', 'Pesan lagi untuk Garry',
         ], false)
+        ->assertSeeInOrder(['Pembayaran', 'Total', 'Rp 75.000', 'DP', 'Rp 20.000 · lunas', 'Pelunasan di toko', 'Rp 55.000 · lunas'])
+        ->assertDontSee('Sisa bayar di toko')
         ->assertSee(route('health-report.download', $report), false)
         ->assertDontSee('href="'.route('health-report.show', $report).'"', false)
         ->assertDontSee('Bersih telinga')

@@ -118,12 +118,15 @@
         default => 'belum',
     };
     $depositStatusAfterCancel = 'Tidak diproses / Hubungi admin';
+    $isSettledAtShop = $status === Reservation::SELESAI && $reservation->is_lunas;
     $paymentRows = [
         ($nights ? "Total ({$nights} malam)" : 'Total') => $rupiah($reservation->total_biaya),
         'DP' => $rupiah($reservation->nominal_dp).($depositSuffix ? ' · '.$depositSuffix : ''),
-        ...($status === Reservation::DIBATALKAN
-            ? ['Status DP' => $depositStatusAfterCancel]
-            : ['Sisa bayar di toko' => $rupiah($reservation->sisa_bayar)]),
+        ...match (true) {
+            $status === Reservation::DIBATALKAN => ['Status DP' => $depositStatusAfterCancel],
+            $isSettledAtShop => ['Pelunasan di toko' => $rupiah($reservation->sisa_bayar).' · lunas'],
+            default => ['Sisa bayar di toko' => $rupiah($reservation->sisa_bayar)],
+        },
     ];
 
     $helpText = match (true) {
