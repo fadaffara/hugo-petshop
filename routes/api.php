@@ -83,3 +83,13 @@ Route::middleware(['auth.basic', 'role:admin', CancelOverdueReservations::class]
     Route::patch('/reservasi/{reservation}/selesai', [ReservasiController::class, 'selesai'])->name('reservasi.selesai');
     Route::get('/rekap', [RekapController::class, 'export'])->name('rekap');
 });
+
+// ==========================================================
+// Pelanggan membuat reservasi Grooming / Pet Hotel (sama dengan form "Pesan" di halaman web)
+// Wajib login pelanggan (Postman: Authorization > Basic Auth). Pet Hotel: kirim "layanan": "pet-hotel".
+// ==========================================================
+use App\Http\Controllers\GroomingController;
+
+Route::middleware(['auth.basic', 'role:user', CancelOverdueReservations::class])->name('api.')->group(function () {
+    Route::post('/grooming/pesan', [GroomingController::class, 'store'])->name('grooming.store');
+});
