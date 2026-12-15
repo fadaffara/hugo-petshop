@@ -42,7 +42,7 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         if ($request->user()->role === 'admin') {
-            return redirect()->intended(route('admin.galeri.index'));
+            return redirect()->route('admin.dashboard');
         }
 
         return redirect()->intended(route('dashboard'));
