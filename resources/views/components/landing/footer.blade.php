@@ -14,7 +14,7 @@
     $waUrl = 'https://wa.me/' . ($waDigits ?: '6281286661860');
 
     $reservasiUrl = auth()->check()
-        ? (auth()->user()->role === 'admin' ? route('admin.galeri.index') : route('dashboard'))
+        ? (auth()->user()->role === 'admin' ? route('admin.dashboard') : route('dashboard'))
         : route('login');
 
     $weekdayHours = ($setting->weekday_open ?? '09.00') . ' - ' . ($setting->weekday_close ?? '20.00') . ' WIB';
