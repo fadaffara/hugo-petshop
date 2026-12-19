@@ -59,6 +59,17 @@
                         </div>
                     @endif
 
+                    @if ($errors->any())
+                        <div role="alert" class="mt-5 rounded-xl border border-status-cancelled-fg/50 bg-status-cancelled-bg/50 px-4 py-3 text-ui-label text-status-cancelled-fg">
+                            <p class="font-semibold">Periksa kembali isian berikut:</p>
+                            <ul class="mt-1 list-disc pl-5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     <form method="POST" action="{{ route('register') }}" class="mt-6 space-y-4">
                         @csrf
 
