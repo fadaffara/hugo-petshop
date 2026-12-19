@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+*.log
+postman-test.json
+node_modules
+vendor
+tests
+docs
+public/build
+public/hot
+public/storage
+bootstrap/cache/*.php
+storage/app/public/*
+storage/framework/views/*.php

@@ -1,0 +1,25 @@
+# 1. Library PHP
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY . .
+RUN composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+
+# 2. CSS & JS (public/build tidak ikut git, jadi dibuat di sini)
+FROM node:24-bookworm-slim AS assets
+WORKDIR /app
+COPY --from=vendor /app /app
+RUN npm ci && npm run build && rm -rf node_modules
+
+# 3. Server aplikasi
+FROM dunglas/frankenphp:1-php8.5-bookworm
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && install-php-extensions pdo_mysql intl zip gd
+WORKDIR /app
+COPY --from=assets /app /app
+COPY Caddyfile /etc/caddy/Caddyfile
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions \
+        storage/framework/views storage/logs storage/app/public bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache \
+    && ln -s /app/storage/app/public /app/public/storage
+ENV APP_ENV=production APP_DEBUG=false
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]
