@@ -201,6 +201,17 @@ class PaketController extends Controller
     {
         $serviceName = $paket->name;
 
+        // Dicek sebelum fotonya dihapus, karena database menolak menghapus paket yang dipakai reservasi.
+        if ($paket->reservations()->exists()) {
+            $message = 'Paket "'.$serviceName.'" sudah dipakai di reservasi, jadi tidak bisa dihapus. Nonaktifkan saja supaya tidak bisa dipesan lagi.';
+
+            if ($this->isApiRequest($request)) {
+                return response()->json(['success' => false, 'message' => $message], 422);
+            }
+
+            return redirect()->route('admin.paket.index')->with('error', $message);
+        }
+
         if (! empty($paket->photo_path) && str_starts_with($paket->photo_path, 'storage/')) {
             Storage::disk('public')->delete(substr($paket->photo_path, 8));
         }
